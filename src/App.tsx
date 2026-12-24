@@ -99,9 +99,6 @@ const SeasonalityChart = lazy(() =>
 const RankingTab = lazy(() =>
   import('./components/DashboardTabsPanel').then((m) => ({ default: m.RankingTab })),
 );
-const ObservacoesTab = lazy(() =>
-  import('./components/DashboardTabsPanel').then((m) => ({ default: m.ObservacoesTab })),
-);
 
 function TabLoadingFallback() {
   return (
@@ -1162,20 +1159,19 @@ function DashboardApp() {
     { key: 'mapa', label: 'Mapa' },
     { key: 'sazonalidade', label: 'Sazonalidade' },
     { key: 'ranking', label: level === 'BR' ? 'Top 10 Estados' : 'Top 10 Municípios' },
-    { key: 'observacoes', label: 'Observações' },
     {
       key: 'comparador',
       label: pinnedCompare.length > 0 ? `Comparador (${pinnedCompare.length})` : 'Comparador',
     },
-    { key: 'metodologia', label: 'Metodologia' },
+    { key: 'metodologia', label: 'Metodologia e Fontes' },
   ];
 
   const safeActiveTab: DashboardTabKey =
-    activeTab === 'serie' || activeTab === 'pontoCego' ? 'mapa' : activeTab;
+    activeTab === 'serie' || activeTab === 'pontoCego' || activeTab === 'observacoes'
+      ? 'mapa'
+      : activeTab;
   const showSharedControls =
-    safeActiveTab !== 'observacoes' &&
-    safeActiveTab !== 'comparador' &&
-    safeActiveTab !== 'metodologia';
+    safeActiveTab !== 'comparador' && safeActiveTab !== 'metodologia';
   const isPreliminaryYear = (manifest?.preliminaryYears || [2025]).includes(selectedYear);
 
   return (
@@ -1678,18 +1674,6 @@ function DashboardApp() {
                 </Suspense>
               )}
 
-              {safeActiveTab === 'observacoes' && (
-                <Suspense fallback={<TabLoadingFallback />}>
-                  <ObservacoesTab
-                    selectedYear={selectedYear}
-                    preliminaryYears={manifest?.preliminaryYears || [2025]}
-                    populationSourceNote={
-                      manifest?.populationSourceNote || EMPTY_MANIFEST.populationSourceNote || ''
-                    }
-                  />
-                </Suspense>
-              )}
-
               {safeActiveTab === 'comparador' && (
                 <div className="flex-1 min-h-0 overflow-y-auto pr-0.5">
                   <Suspense fallback={<TabLoadingFallback />}>
@@ -1723,6 +1707,7 @@ function DashboardApp() {
                       populationSourceNote={
                         manifest?.populationSourceNote || EMPTY_MANIFEST.populationSourceNote || ''
                       }
+                      preliminaryYears={manifest?.preliminaryYears || [2025]}
                     />
                   </Suspense>
                 </div>

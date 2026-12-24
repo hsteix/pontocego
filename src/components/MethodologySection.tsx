@@ -1,8 +1,12 @@
 interface MethodologySectionProps {
   populationSourceNote: string;
+  preliminaryYears?: number[];
 }
 
-export function MethodologySection({ populationSourceNote }: MethodologySectionProps) {
+export function MethodologySection({
+  populationSourceNote,
+  preliminaryYears = [2025],
+}: MethodologySectionProps) {
   return (
     <section
       id="metodologia"
@@ -48,13 +52,26 @@ export function MethodologySection({ populationSourceNote }: MethodologySectionP
 
         <div>
           <h3 className="font-display text-[13px] font-semibold text-neutral-900 mb-1.5">
-            Chave IBGE e Bases Complementares
+            Chave IBGE, Raça/Cor e Preliminares
           </h3>
           <p>
-            Para evitar erros de grafia e acentuação, todas as uniões usam{' '}
-            <strong className="font-mono-num">2 dígitos</strong> para UFs e os{' '}
+            Todas as uniões usam <strong className="font-mono-num">2 dígitos</strong> para UFs e os{' '}
             <strong className="font-mono-num">6 primeiros dígitos</strong> do código IBGE para
             municípios (padrão DATASUS).
+          </p>
+          <p className="mt-2">
+            <strong>Raça/Cor:</strong> registrada de forma padronizada a partir de{' '}
+            <strong className="font-mono-num">2000</strong>; antes disso, tende a aparecer como{' '}
+            <em>Nulo/Ignorado</em>.
+            {preliminaryYears.length > 0 && (
+              <>
+                {' '}
+                <strong>Dados preliminares:</strong> os anos marcados com{' '}
+                <strong className="text-[#6b1024]">*</strong> (
+                <span className="font-mono-num">{preliminaryYears.join(', ')}</span>) estão
+                sujeitos a revisão pelo Ministério da Saúde.
+              </>
+            )}
           </p>
         </div>
       </div>
@@ -144,6 +161,18 @@ export function MethodologySection({ populationSourceNote }: MethodologySectionP
             própria localidade. Todo resultado obtido por esse método é explicitamente sinalizado
             na interface como estimativa proporcional.
           </p>
+        </div>
+      </div>
+
+      <div className="pt-4 border-t border-[#e5e5e5] flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="text-neutral-700">
+          <strong className="text-neutral-900">Fontes oficiais:</strong>{' '}
+          <span className="text-emerald-800 font-medium">
+            SIM/DATASUS · Base dos Dados · IBGE
+          </span>
+        </div>
+        <div className="text-[11px] text-neutral-500">
+          Municípios ligados pela chave oficial de 6 dígitos (padrão DATASUS)
         </div>
       </div>
     </section>
