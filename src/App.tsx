@@ -41,7 +41,7 @@ import {
   matchesPopSize,
   summarizeScope,
 } from './lib/aggregation';
-import { BuiltinDataset, loadBuiltinCsvDataset } from './lib/csvParser';
+import { BuiltinDataset, loadBuiltinCsvDataset, loadBuiltinUfDataset } from './lib/csvParser';
 import {
   checkIsAdminUser,
   collectAvailableYears,
@@ -195,7 +195,7 @@ function DashboardApp() {
     return unsub;
   }, []);
 
-  // Load bundled full-Brazil CSV + Firestore manifest + Brasil data on boot
+  // Load bundled full-Brazil JSON + Firestore manifest + Brasil data on boot
   useEffect(() => {
     let active = true;
     async function boot() {
@@ -307,7 +307,7 @@ function DashboardApp() {
     pinnedCompare,
   ]);
 
-  // Merge Firestore data on top of bundled CSV baseline (non-destructive per locality/field)
+  // Merge Firestore data on top of bundled JSON baseline (non-destructive per locality/field)
   const brasilData = useMemo<Record<number, Record<string, LocalityRecord>>>(() => {
     if (!builtinData) return firestoreBrasilData;
     return mergeYearlyRecordMaps(builtinData.brasilData, firestoreBrasilData);
@@ -342,7 +342,7 @@ function DashboardApp() {
     };
   }, [builtinData, firestoreManifest, brasilData, ufDataByCode]);
 
-  // Load IBGE GeoJSON + municipal names / subdivisions & Firestore data (if published for this UF)
+  // Load IBGE GeoJSON + municipal names / subdivisions & static/Firestore data (on demand per UF)
   const loadMapView = useCallback(
     async (nextLevel: 'BR' | 'UF' | 'MUN', ufCode: string | null, munCode: string | null) => {
       const reqId = ++mapRequestIdRef.current;
@@ -364,9 +364,10 @@ function DashboardApp() {
           setSubdivisions(null);
           setSubdivisionsLoading(false);
           const hasRemoteUf = Boolean(firestoreManifest?.availableUfs?.[ufCode]);
-          const [geo, names, remoteUfData] = await Promise.all([
+          const [geo, names, staticUfData, remoteUfData] = await Promise.all([
             fetchIbgeMalha('UF', ufCode),
             fetchMunicipalityNames(ufCode),
+            loadBuiltinUfDataset(ufCode),
             hasRemoteUf ? fetchUfMunicipalData(ufCode).catch(() => ({})) : Promise.resolve({}),
           ]);
           if (reqId !== mapRequestIdRef.current) return;
@@ -374,24 +375,24 @@ function DashboardApp() {
           setMunicipalityNames(names);
           if (hasRemoteUf && Object.keys(remoteUfData).length > 0) {
             loadedRemoteUfsRef.current.add(ufCode);
+          }
+          const mergedUf = mergeYearlyRecordMaps(staticUfData, remoteUfData);
+          if (Object.keys(mergedUf).length > 0) {
             setUfDataByCode((prev) => ({
               ...prev,
-              [ufCode]: mergeYearlyRecordMaps(builtinData?.ufDataByCode[ufCode], remoteUfData),
+              [ufCode]: mergedUf,
             }));
-          } else if (builtinData?.ufDataByCode[ufCode]) {
-            setUfDataByCode((prev) =>
-              prev[ufCode] ? prev : { ...prev, [ufCode]: builtinData.ufDataByCode[ufCode] },
-            );
           }
         } else {
           // Municipal detail view: prefer official IBGE Censo 2022 bairros/distritos/subdistritos polygons
           setSubdivisionsLoading(true);
           setSelectedBairroCode(null);
           const hasRemoteUf = Boolean(firestoreManifest?.availableUfs?.[ufCode]);
-          const [names, code7, bairros, remoteUfData] = await Promise.all([
+          const [names, code7, bairros, staticUfData, remoteUfData] = await Promise.all([
             fetchMunicipalityNames(ufCode),
             resolveMunicipalityCode7(ufCode, munCode),
             fetchMunicipalityBairros(munCode),
+            loadBuiltinUfDataset(ufCode),
             hasRemoteUf && !loadedRemoteUfsRef.current.has(ufCode)
               ? fetchUfMunicipalData(ufCode).catch(() => ({}))
               : Promise.resolve({}),
@@ -400,14 +401,13 @@ function DashboardApp() {
           setMunicipalityNames(names);
           if (hasRemoteUf && Object.keys(remoteUfData).length > 0) {
             loadedRemoteUfsRef.current.add(ufCode);
+          }
+          const mergedUf = mergeYearlyRecordMaps(staticUfData, remoteUfData);
+          if (Object.keys(mergedUf).length > 0) {
             setUfDataByCode((prev) => ({
               ...prev,
-              [ufCode]: mergeYearlyRecordMaps(builtinData?.ufDataByCode[ufCode], remoteUfData),
+              [ufCode]: mergedUf,
             }));
-          } else if (builtinData?.ufDataByCode[ufCode]) {
-            setUfDataByCode((prev) =>
-              prev[ufCode] ? prev : { ...prev, [ufCode]: builtinData.ufDataByCode[ufCode] },
-            );
           }
 
           if (bairros && bairros.geojson.features.length > 0) {
@@ -444,7 +444,7 @@ function DashboardApp() {
         }
       }
     },
-    [firestoreManifest, builtinData],
+    [firestoreManifest],
   );
 
   const mapMunTarget = level === 'MUN' ? focusedMunCode : null;
@@ -1028,21 +1028,22 @@ function DashboardApp() {
   const handleEnsureUfLoaded = useCallback(
     (ufCode: string) => {
       const hasRemote = Boolean(firestoreManifest?.availableUfs?.[ufCode]);
-      if (hasRemote && !loadedRemoteUfsRef.current.has(ufCode)) {
-        void fetchUfMunicipalData(ufCode).then((data) => {
-          loadedRemoteUfsRef.current.add(ufCode);
-          setUfDataByCode((prev) => ({
-            ...prev,
-            [ufCode]: mergeYearlyRecordMaps(builtinData?.ufDataByCode[ufCode], data),
-          }));
-        });
-        return;
-      }
-      if (!ufDataByCode[ufCode] && builtinData?.ufDataByCode[ufCode]) {
-        setUfDataByCode((prev) => ({ ...prev, [ufCode]: builtinData.ufDataByCode[ufCode] }));
-      }
+      const needRemote = hasRemote && !loadedRemoteUfsRef.current.has(ufCode);
+      const needStatic = !ufDataByCode[ufCode];
+      if (!needRemote && !needStatic) return;
+
+      void Promise.all([
+        loadBuiltinUfDataset(ufCode),
+        needRemote ? fetchUfMunicipalData(ufCode).catch(() => ({})) : Promise.resolve({}),
+      ]).then(([staticData, remoteData]) => {
+        if (needRemote) loadedRemoteUfsRef.current.add(ufCode);
+        const merged = mergeYearlyRecordMaps(staticData, remoteData);
+        if (Object.keys(merged).length > 0) {
+          setUfDataByCode((prev) => ({ ...prev, [ufCode]: merged }));
+        }
+      });
     },
-    [ufDataByCode, firestoreManifest, builtinData],
+    [ufDataByCode, firestoreManifest],
   );
 
   const handleDataUpdated = useCallback(
@@ -1057,24 +1058,29 @@ function DashboardApp() {
       if (typeof updatedUfCode === 'string') {
         if (nextManifest.availableUfs?.[updatedUfCode]) {
           loadedRemoteUfsRef.current.delete(updatedUfCode);
-          void fetchUfMunicipalData(updatedUfCode, true).then((fresh) => {
+          void Promise.all([
+            loadBuiltinUfDataset(updatedUfCode),
+            fetchUfMunicipalData(updatedUfCode, true),
+          ]).then(([staticData, fresh]) => {
             loadedRemoteUfsRef.current.add(updatedUfCode);
             setUfDataByCode((prev) => ({
               ...prev,
-              [updatedUfCode]: mergeYearlyRecordMaps(builtinData?.ufDataByCode[updatedUfCode], fresh),
+              [updatedUfCode]: mergeYearlyRecordMaps(staticData, fresh),
             }));
           });
         } else {
-          // Deleted from Firestore: revert to built-in CSV slice if present
+          // Deleted from Firestore: revert to built-in JSON slice if present
           loadedRemoteUfsRef.current.delete(updatedUfCode);
-          setUfDataByCode((prev) => {
-            const copy = { ...prev };
-            if (builtinData?.ufDataByCode[updatedUfCode]) {
-              copy[updatedUfCode] = builtinData.ufDataByCode[updatedUfCode];
-            } else {
-              delete copy[updatedUfCode];
-            }
-            return copy;
+          void loadBuiltinUfDataset(updatedUfCode).then((staticData) => {
+            setUfDataByCode((prev) => {
+              const copy = { ...prev };
+              if (Object.keys(staticData).length > 0) {
+                copy[updatedUfCode] = staticData;
+              } else {
+                delete copy[updatedUfCode];
+              }
+              return copy;
+            });
           });
         }
       } else if (Array.isArray(updatedUfCode) && updatedUfCode.length > 0) {
@@ -1083,11 +1089,14 @@ function DashboardApp() {
           loadedRemoteUfsRef.current.delete(c);
         }
         if (activeUfCode && updatedUfCode.includes(activeUfCode)) {
-          void fetchUfMunicipalData(activeUfCode, true).then((fresh) => {
+          void Promise.all([
+            loadBuiltinUfDataset(activeUfCode),
+            fetchUfMunicipalData(activeUfCode, true),
+          ]).then(([staticData, fresh]) => {
             loadedRemoteUfsRef.current.add(activeUfCode);
             setUfDataByCode((prev) => ({
               ...prev,
-              [activeUfCode]: mergeYearlyRecordMaps(builtinData?.ufDataByCode[activeUfCode], fresh),
+              [activeUfCode]: mergeYearlyRecordMaps(staticData, fresh),
             }));
           });
         }

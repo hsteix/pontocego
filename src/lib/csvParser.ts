@@ -824,160 +824,48 @@ export function applyPopulationBackbone(
   }
 }
 
+const builtinUfCache = new Map<
+  string,
+  Promise<Record<number, Record<string, LocalityRecord>>>
+>();
+
+export function loadBuiltinUfDataset(
+  ufCode: string,
+): Promise<Record<number, Record<string, LocalityRecord>>> {
+  if (!/^[0-9]{2}$/.test(ufCode)) return Promise.resolve({});
+  const cached = builtinUfCache.get(ufCode);
+  if (cached) return cached;
+
+  const req = fetch(`/data/uf/${ufCode}.json`)
+    .then(async (res) => {
+      if (!res.ok) return {};
+      return (await res.json()) as Record<number, Record<string, LocalityRecord>>;
+    })
+    .catch((err) => {
+      console.warn(`Falha ao carregar base estática da UF ${ufCode}:`, err);
+      return {};
+    });
+
+  builtinUfCache.set(ufCode, req);
+  return req;
+}
+
 export function loadBuiltinCsvDataset(): Promise<BuiltinDataset | null> {
   if (cachedBuiltinPromise) return cachedBuiltinPromise;
   cachedBuiltinPromise = (async () => {
     try {
-      const [fetched, popRes] = await Promise.all([
-        Promise.all(
-          BUILTIN_CSV_URLS.map(async (entry) => {
-            try {
-              const res = await fetch(entry.url);
-              if (!res.ok) {
-                console.warn(`CSV integrado não encontrado (${res.status}): ${entry.url}`);
-                return null;
-              }
-              const text = await res.text();
-              if (!text.trim()) return null;
-              return { fileName: entry.fileName, text };
-            } catch (fetchErr) {
-              console.warn(`Erro ao baixar CSV integrado (${entry.url}):`, fetchErr);
-              return null;
-            }
-          }),
-        ),
-        fetch(POPULATION_BACKBONE_URL)
-          .then(async (res) => {
-            if (!res.ok) {
-              console.warn(`Espinha populacional não encontrada (${res.status}): ${POPULATION_BACKBONE_URL}`);
-              return null;
-            }
-            const text = await res.text();
-            return text.trim() ? parsePopulationBackboneCsv(text) : null;
-          })
-          .catch((fetchErr) => {
-            console.warn(`Erro ao baixar espinha populacional (${POPULATION_BACKBONE_URL}):`, fetchErr);
-            return null;
-          }),
-      ]);
-
-      const mergedByYear: Record<number, Record<string, LocalityRecord>> = {};
-      const dimsSet = new Set<BreakdownDimensionKey>();
-      let hasMonths = false;
-      let anyLoaded = false;
-
-      for (const item of fetched) {
-        if (!item) continue;
-        const parsed = parseDatasetText(
-          item.text.replace(/^\uFEFF/, ''),
-          item.fileName,
-          'UTF-8',
-          'brasil_completo',
-        );
-        if (parsed.rowsValid === 0) continue;
-        anyLoaded = true;
-
-        for (const [yrStr, munMap] of Object.entries(parsed.byYear)) {
-          const yr = Number(yrStr);
-          if (!Number.isInteger(yr)) continue;
-          if (!mergedByYear[yr]) mergedByYear[yr] = {};
-          const dstYear = mergedByYear[yr];
-          for (const [code6, incoming] of Object.entries(munMap)) {
-            const prev = dstYear[code6];
-            if (!prev) {
-              dstYear[code6] = incoming;
-              continue;
-            }
-            // Non-destructive merge: preserve total, name, dimensions, quality indicators, and population absent in partial supplement CSVs
-            const mergedRec: LocalityRecord = {
-              ...prev,
-              name: incoming.name && incoming.name !== code6 ? incoming.name : prev.name,
-              total: incoming.total > 0 ? incoming.total : prev.total,
-              population: incoming.population ?? prev.population,
-              obitosComLacuna:
-                incoming.obitosComLacuna !== undefined
-                  ? incoming.obitosComLacuna
-                  : prev.obitosComLacuna,
-              lacunaDenom:
-                incoming.lacunaDenom !== undefined ? incoming.lacunaDenom : prev.lacunaDenom,
-              intencaoIndeterminada:
-                incoming.intencaoIndeterminada !== undefined
-                  ? incoming.intencaoIndeterminada
-                  : prev.intencaoIndeterminada,
-              intencaoDenom:
-                incoming.intencaoDenom !== undefined ? incoming.intencaoDenom : prev.intencaoDenom,
-            };
-            for (const dimKey of DIM_KEYS_FOR_ROLLUP) {
-              if (incoming[dimKey]) {
-                mergedRec[dimKey] = incoming[dimKey];
-              } else if (prev[dimKey]) {
-                mergedRec[dimKey] = prev[dimKey];
-              }
-            }
-            dstYear[code6] = mergedRec;
-          }
-        }
-
-        for (const d of parsed.dimensionsFound) dimsSet.add(d);
-        if (parsed.hasMonths) hasMonths = true;
+      const res = await fetch('/data/brasil.json');
+      if (!res.ok) {
+        console.warn(`Base otimizada brasil.json não encontrada (${res.status})`);
+        return null;
       }
-
-      if (!anyLoaded) return null;
-
-      // Apply official IBGE population backbone as the universal municipality-year denominator
-      if (popRes) {
-        applyPopulationBackbone(mergedByYear, popRes);
-      }
-
-      let rowsValid = 0;
-      for (const munMap of Object.values(mergedByYear)) {
-        rowsValid += Object.keys(munMap).length;
-      }
-
-      const years = Object.keys(mergedByYear)
-        .map(Number)
-        .filter((y) => Number.isInteger(y))
-        .sort((a, b) => a - b);
-
-      const brasilData = rollupMunicipalToBrasil(mergedByYear);
-      const ufDataByCode = splitMunicipalByUf(mergedByYear);
-
-      const availableUfs: BuiltinDataset['availableUfs'] = {};
-      for (const [ufCode, byYr] of Object.entries(ufDataByCode)) {
-        const ufInfo = UF_BY_CODE[ufCode];
-        if (!ufInfo) continue;
-        const yrs = Object.keys(byYr).map(Number).sort((a, b) => a - b);
-        const munSet = new Set<string>();
-        for (const yrObj of Object.values(byYr)) {
-          for (const code6 of Object.keys(yrObj)) munSet.add(code6);
-        }
-        availableUfs[ufCode] = {
-          sigla: ufInfo.sigla,
-          name: ufInfo.name,
-          years: yrs,
-          municipalCount: munSet.size,
-          updatedAt: 'Base integrada (CSV)',
-        };
-      }
-
-      const availableDimensions: BuiltinDataset['availableDimensions'] = {};
-      for (const d of dimsSet) {
-        availableDimensions[d] = true;
-      }
-      if (hasMonths) {
-        availableDimensions.meses = true;
-      }
-
+      const data = (await res.json()) as Omit<BuiltinDataset, 'ufDataByCode'>;
       return {
-        brasilData,
-        ufDataByCode,
-        years,
-        availableUfs,
-        availableDimensions,
-        rowsValid,
+        ...data,
+        ufDataByCode: {},
       };
     } catch (err) {
-      console.error('Falha ao carregar CSVs integrados do Brasil:', err);
+      console.error('Falha ao carregar base otimizada do Brasil:', err);
       return null;
     }
   })();
