@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import {
   ArrowLeft,
@@ -10,23 +10,13 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import { AdminPanel } from './components/AdminPanel';
 import { ChoroplethMap } from './components/ChoroplethMap';
-import { CitationModal } from './components/CitationModal';
-import { ComparatorSection } from './components/ComparatorSection';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FilterPanel, DimensionAvailability } from './components/FilterPanel';
 import { Footer } from './components/Footer';
 import { Header } from './components/Header';
-import { MethodologySection } from './components/MethodologySection';
-import { MunicipalitySubdivisionsPanel } from './components/MunicipalitySubdivisionsPanel';
-import {
-  DashboardTabKey,
-  ObservacoesTab,
-  RankingTab,
-} from './components/DashboardTabsPanel';
+import type { DashboardTabKey } from './components/DashboardTabsPanel';
 import { RightSidebar } from './components/RightSidebar';
-import { SeasonalityChart } from './components/SeasonalityChart';
 import {
   ACTIVE_FILTER_KEYS,
   AggregatedPeriodMetric,
@@ -84,6 +74,42 @@ import {
   ScaleMode,
   UF_BY_CODE,
 } from './types/data';
+
+// Code-splitting: abas secundárias e modais são baixados sob demanda
+const AdminPanel = lazy(() =>
+  import('./components/AdminPanel').then((m) => ({ default: m.AdminPanel })),
+);
+const CitationModal = lazy(() =>
+  import('./components/CitationModal').then((m) => ({ default: m.CitationModal })),
+);
+const ComparatorSection = lazy(() =>
+  import('./components/ComparatorSection').then((m) => ({ default: m.ComparatorSection })),
+);
+const MethodologySection = lazy(() =>
+  import('./components/MethodologySection').then((m) => ({ default: m.MethodologySection })),
+);
+const MunicipalitySubdivisionsPanel = lazy(() =>
+  import('./components/MunicipalitySubdivisionsPanel').then((m) => ({
+    default: m.MunicipalitySubdivisionsPanel,
+  })),
+);
+const SeasonalityChart = lazy(() =>
+  import('./components/SeasonalityChart').then((m) => ({ default: m.SeasonalityChart })),
+);
+const RankingTab = lazy(() =>
+  import('./components/DashboardTabsPanel').then((m) => ({ default: m.RankingTab })),
+);
+const ObservacoesTab = lazy(() =>
+  import('./components/DashboardTabsPanel').then((m) => ({ default: m.ObservacoesTab })),
+);
+
+function TabLoadingFallback() {
+  return (
+    <div className="flex-1 min-h-[200px] flex items-center justify-center text-xs text-neutral-500">
+      Carregando visualização...
+    </div>
+  );
+}
 
 // Feature flag: mantém toda a funcionalidade de bairros/subdivisões dentro do site, porém oculta por enquanto.
 // Para reativar o duplo clique município → bairros e o botão "Ver divisões / bairros", altere para true.
@@ -1544,20 +1570,22 @@ function DashboardApp() {
 
                   {level === 'MUN' && activeUfCode && focusedMunCode && (
                     <div className="shrink-0 max-h-[160px] overflow-y-auto mt-2">
-                      <MunicipalitySubdivisionsPanel
-                        municipalityName={
-                          municipalityNames[focusedMunCode] || focusedItem?.name || focusedMunCode
-                        }
-                        ufSigla={UF_BY_CODE[activeUfCode]?.sigla || activeUfCode}
-                        code6={focusedMunCode}
-                        bairrosGeo={bairrosGeo}
-                        selectedBairroCode={selectedBairroCode}
-                        onSelectBairro={(code) =>
-                          setSelectedBairroCode((prev) => (prev === code ? null : code))
-                        }
-                        subdivisions={subdivisions}
-                        loading={subdivisionsLoading}
-                      />
+                      <Suspense fallback={null}>
+                        <MunicipalitySubdivisionsPanel
+                          municipalityName={
+                            municipalityNames[focusedMunCode] || focusedItem?.name || focusedMunCode
+                          }
+                          ufSigla={UF_BY_CODE[activeUfCode]?.sigla || activeUfCode}
+                          code6={focusedMunCode}
+                          bairrosGeo={bairrosGeo}
+                          selectedBairroCode={selectedBairroCode}
+                          onSelectBairro={(code) =>
+                            setSelectedBairroCode((prev) => (prev === code ? null : code))
+                          }
+                          subdivisions={subdivisions}
+                          loading={subdivisionsLoading}
+                        />
+                      </Suspense>
                     </div>
                   )}
 
@@ -1616,77 +1644,87 @@ function DashboardApp() {
               )}
 
               {safeActiveTab === 'sazonalidade' && (
-                <SeasonalityChart
-                  months={activeScopeSummary.months}
-                  heatmapRows={heatmapRows}
-                  scopeTitle={scopeTitle}
-                  periodLabel={periodLabel}
-                  filtersSummary={filtersSummary}
-                  fillHeight
-                />
+                <Suspense fallback={<TabLoadingFallback />}>
+                  <SeasonalityChart
+                    months={activeScopeSummary.months}
+                    heatmapRows={heatmapRows}
+                    scopeTitle={scopeTitle}
+                    periodLabel={periodLabel}
+                    filtersSummary={filtersSummary}
+                    fillHeight
+                  />
+                </Suspense>
               )}
 
               {safeActiveTab === 'ranking' && (
-                <RankingTab
-                  rankingTitle={rankingTitle}
-                  ranking={ranking}
-                  growthRanking={growthRanking}
-                  growthBaseYear={growthBaseYear}
-                  selectedYear={selectedYear}
-                  periodLabel={periodLabel}
-                  periodWindow={periodWindow}
-                  metricMode={metricMode}
-                  level={level}
-                  focusedCode={level === 'BR' ? selectedUfOnBr : focusedMunCode}
-                  filtersSummary={filtersSummary}
-                  onSelectItemAndViewMap={(item) => {
-                    handleSelectRankingItem(item);
-                    setActiveTab('mapa');
-                  }}
-                />
+                <Suspense fallback={<TabLoadingFallback />}>
+                  <RankingTab
+                    rankingTitle={rankingTitle}
+                    ranking={ranking}
+                    growthRanking={growthRanking}
+                    growthBaseYear={growthBaseYear}
+                    selectedYear={selectedYear}
+                    periodLabel={periodLabel}
+                    periodWindow={periodWindow}
+                    metricMode={metricMode}
+                    level={level}
+                    focusedCode={level === 'BR' ? selectedUfOnBr : focusedMunCode}
+                    filtersSummary={filtersSummary}
+                    onSelectItemAndViewMap={(item) => {
+                      handleSelectRankingItem(item);
+                      setActiveTab('mapa');
+                    }}
+                  />
+                </Suspense>
               )}
 
               {safeActiveTab === 'observacoes' && (
-                <ObservacoesTab
-                  selectedYear={selectedYear}
-                  preliminaryYears={manifest?.preliminaryYears || [2025]}
-                  populationSourceNote={
-                    manifest?.populationSourceNote || EMPTY_MANIFEST.populationSourceNote || ''
-                  }
-                />
+                <Suspense fallback={<TabLoadingFallback />}>
+                  <ObservacoesTab
+                    selectedYear={selectedYear}
+                    preliminaryYears={manifest?.preliminaryYears || [2025]}
+                    populationSourceNote={
+                      manifest?.populationSourceNote || EMPTY_MANIFEST.populationSourceNote || ''
+                    }
+                  />
+                </Suspense>
               )}
 
               {safeActiveTab === 'comparador' && (
                 <div className="flex-1 min-h-0 overflow-y-auto pr-0.5">
-                  <ComparatorSection
-                    pinned={pinnedCompare}
-                    onAdd={(item) =>
-                      setPinnedCompare((prev) =>
-                        prev.some((p) => p.id === item.id) || prev.length >= 3
-                          ? prev
-                          : [...prev, item],
-                      )
-                    }
-                    onRemove={(id) => setPinnedCompare((prev) => prev.filter((p) => p.id !== id))}
-                    brasilData={brasilData}
-                    ufDataCache={ufDataByCode}
-                    availableYears={availableYears}
-                    selectedYear={selectedYear}
-                    filters={filters}
-                    metricMode={metricMode}
-                    municipalityDirectory={municipalityDirectory}
-                    onEnsureUfLoaded={handleEnsureUfLoaded}
-                  />
+                  <Suspense fallback={<TabLoadingFallback />}>
+                    <ComparatorSection
+                      pinned={pinnedCompare}
+                      onAdd={(item) =>
+                        setPinnedCompare((prev) =>
+                          prev.some((p) => p.id === item.id) || prev.length >= 3
+                            ? prev
+                            : [...prev, item],
+                        )
+                      }
+                      onRemove={(id) => setPinnedCompare((prev) => prev.filter((p) => p.id !== id))}
+                      brasilData={brasilData}
+                      ufDataCache={ufDataByCode}
+                      availableYears={availableYears}
+                      selectedYear={selectedYear}
+                      filters={filters}
+                      metricMode={metricMode}
+                      municipalityDirectory={municipalityDirectory}
+                      onEnsureUfLoaded={handleEnsureUfLoaded}
+                    />
+                  </Suspense>
                 </div>
               )}
 
               {safeActiveTab === 'metodologia' && (
                 <div className="flex-1 min-h-0 overflow-y-auto pr-0.5">
-                  <MethodologySection
-                    populationSourceNote={
-                      manifest?.populationSourceNote || EMPTY_MANIFEST.populationSourceNote || ''
-                    }
-                  />
+                  <Suspense fallback={<TabLoadingFallback />}>
+                    <MethodologySection
+                      populationSourceNote={
+                        manifest?.populationSourceNote || EMPTY_MANIFEST.populationSourceNote || ''
+                      }
+                    />
+                  </Suspense>
                 </div>
               )}
             </section>
@@ -1754,25 +1792,33 @@ function DashboardApp() {
       )}
 
       {/* Citation Modal */}
-      <CitationModal
-        isOpen={citationOpen}
-        onClose={() => setCitationOpen(false)}
-        scopeTitle={scopeTitle}
-        periodLabel={periodLabel}
-        filtersSummary={filtersSummary}
-        shareUrl={shareUrl}
-      />
+      {citationOpen && (
+        <Suspense fallback={null}>
+          <CitationModal
+            isOpen={citationOpen}
+            onClose={() => setCitationOpen(false)}
+            scopeTitle={scopeTitle}
+            periodLabel={periodLabel}
+            filtersSummary={filtersSummary}
+            shareUrl={shareUrl}
+          />
+        </Suspense>
+      )}
 
       {/* Internal Admin Panel */}
-      <AdminPanel
-        isOpen={adminOpen}
-        onClose={() => setAdminOpen(false)}
-        user={user}
-        isAuthorizedAdmin={isAuthorizedAdmin}
-        manifest={firestoreManifest}
-        brasilData={firestoreBrasilData}
-        onDataUpdated={handleDataUpdated}
-      />
+      {adminOpen && (
+        <Suspense fallback={null}>
+          <AdminPanel
+            isOpen={adminOpen}
+            onClose={() => setAdminOpen(false)}
+            user={user}
+            isAuthorizedAdmin={isAuthorizedAdmin}
+            manifest={firestoreManifest}
+            brasilData={firestoreBrasilData}
+            onDataUpdated={handleDataUpdated}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }
