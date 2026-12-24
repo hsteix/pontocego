@@ -1,0 +1,6 @@
+{
+  "name": "Observatório Brasil — Mapa de Mortalidade",
+  "description": "Plataforma interativa de visualização de dados públicos de mortalidade por lesões autoprovocadas no Brasil, estados e municípios (DATASUS/SIM e IBGE), com drill-down geográfico, filtros demográficos e painel administrativo de upload.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,214 @@
+{
+  "entities": {
+    "Manifest": {
+      "title": "DatasetManifest",
+      "description": "Metadata index describing available years, states with municipal data, and active filter dimensions.",
+      "type": "object",
+      "properties": {
+        "years": {
+          "type": "array",
+          "description": "Sorted list of available years (up to 60 entries)."
+        },
+        "defaultYear": {
+          "type": "number",
+          "description": "Default year displayed on initial map load."
+        },
+        "availableUfs": {
+          "type": "object",
+          "description": "Map keyed by 2-digit IBGE UF code summarizing uploaded municipal datasets."
+        },
+        "availableDimensions": {
+          "type": "object",
+          "description": "Flags indicating which optional SIM and complementary filter dimensions exist in uploaded data."
+        },
+        "preliminaryYears": {
+          "type": "array",
+          "description": "Years marked as preliminary data (e.g., 2023)."
+        },
+        "populationSourceNote": {
+          "type": "string",
+          "maxLength": 600,
+          "description": "Methodological note explaining population denominator source."
+        },
+        "totalRecordsCount": {
+          "type": "number",
+          "description": "Approximate total number of aggregated locality-year rows uploaded."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest manifest update."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of admin who performed the latest update."
+        }
+      },
+      "required": ["years", "defaultYear", "availableUfs", "availableDimensions", "updatedAt", "updatedBy"]
+    },
+    "BrasilYearData": {
+      "title": "BrasilYearData",
+      "description": "Aggregated annual data for all 27 Brazilian states keyed by 2-digit IBGE UF code.",
+      "type": "object",
+      "properties": {
+        "year": {
+          "type": "number",
+          "description": "Reference year (1990-2100)."
+        },
+        "states": {
+          "type": "object",
+          "description": "Map keyed by 2-digit IBGE UF code containing totals, population, and demographic breakdowns."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when this year document was saved."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of admin who uploaded or edited this year."
+        }
+      },
+      "required": ["year", "states", "updatedAt", "updatedBy"]
+    },
+    "UfYearChunk": {
+      "title": "UfYearChunk",
+      "description": "Chunked municipal-level annual aggregates for a state, keyed by 6-digit IBGE municipality code.",
+      "type": "object",
+      "properties": {
+        "uf": {
+          "type": "string",
+          "maxLength": 2,
+          "pattern": "^[0-9]{2}$",
+          "description": "2-digit IBGE UF code."
+        },
+        "year": {
+          "type": "number",
+          "description": "Reference year (1990-2100)."
+        },
+        "chunkIndex": {
+          "type": "number",
+          "description": "Zero-based chunk index (each chunk holds up to 200 municipalities to stay safely under 1MB)."
+        },
+        "municipalities": {
+          "type": "object",
+          "description": "Map keyed by 6-digit IBGE municipality code with totals, population, and demographic breakdowns."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when chunk was updated."
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of admin who uploaded this chunk."
+        }
+      },
+      "required": ["uf", "year", "chunkIndex", "municipalities", "updatedAt", "updatedBy"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Registered administrator record authorizing write operations on statistical datasets.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Verified email address of the administrator."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional display name of the administrator."
+        },
+        "grantedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of admin who granted access."
+        },
+        "grantedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when admin access was granted."
+        }
+      },
+      "required": ["email", "grantedBy", "grantedAt"]
+    },
+    "UploadLog": {
+      "title": "UploadLog",
+      "description": "Audit log entry recorded when an administrator uploads or removes statistical datasets.",
+      "type": "object",
+      "properties": {
+        "fileName": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Original name of the uploaded CSV or JSON file."
+        },
+        "scope": {
+          "type": "string",
+          "enum": ["brasil", "municipios", "manual", "delete"],
+          "description": "Scope of dataset updated."
+        },
+        "uf": {
+          "type": "string",
+          "maxLength": 10,
+          "description": "Target UF code when applicable, or BR/ALL."
+        },
+        "years": {
+          "type": "array",
+          "description": "Years affected by this upload (max 60)."
+        },
+        "rowsProcessed": {
+          "type": "number",
+          "description": "Number of valid records processed."
+        },
+        "uploadedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of admin who executed the upload."
+        },
+        "uploadedByEmail": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Verified email of admin who executed the upload."
+        },
+        "uploadedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the upload."
+        }
+      },
+      "required": ["fileName", "scope", "years", "rowsProcessed", "uploadedBy", "uploadedAt"]
+    }
+  },
+  "firestore": {
+    "/meta/{metaId}": {
+      "schema": { "$ref": "#/entities/Manifest" },
+      "description": "Global dataset manifest document at /meta/manifest."
+    },
+    "/brasil_years/{yearId}": {
+      "schema": { "$ref": "#/entities/BrasilYearData" },
+      "description": "Annual state-level aggregated data keyed by 4-digit year."
+    },
+    "/uf_chunks/{chunkId}": {
+      "schema": { "$ref": "#/entities/UfYearChunk" },
+      "description": "Chunked municipal-level annual aggregates keyed as {uf}_{year}_{chunkIndex}."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Admin ACL records isolating admin emails from public users."
+    },
+    "/upload_logs/{logId}": {
+      "schema": { "$ref": "#/entities/UploadLog" },
+      "description": "Admin-only audit history of CSV/JSON uploads and deletions."
+    }
+  }
+}
