@@ -1,19 +1,17 @@
-import { SlidersHorizontal, UserCheck } from 'lucide-react';
+import { SlidersHorizontal } from 'lucide-react';
 
 interface HeaderProps {
   onBrandClick: () => void;
-  onOpenAdmin: () => void;
+  onOpenAdmin?: () => void;
   onOpenMobileFilters?: () => void;
   activeFilterCount: number;
-  isAdminSignedIn: boolean;
+  isAdminSignedIn?: boolean;
 }
 
 export function Header({
   onBrandClick,
-  onOpenAdmin,
   onOpenMobileFilters,
   activeFilterCount,
-  isAdminSignedIn,
 }: HeaderProps) {
   return (
     <header className="shrink-0 z-30 h-12 bg-white border-b border-[#e5e5e5]">
@@ -54,7 +52,7 @@ export function Header({
           <span>Observatório Ponto Cego</span>
         </button>
 
-        {/* Zone 2: Primary action (plus mobile filter drawer button) */}
+        {/* Zone 2: Mobile filter drawer button */}
         <div className="flex items-center gap-2 shrink-0">
           {onOpenMobileFilters && (
             <button
@@ -67,14 +65,6 @@ export function Header({
               <span>Filtros{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}</span>
             </button>
           )}
-          <button
-            type="button"
-            onClick={onOpenAdmin}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-white bg-[#6b1024] hover:bg-[#54091b] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6b1024] focus-visible:ring-offset-1"
-          >
-            {isAdminSignedIn && <UserCheck className="w-3.5 h-3.5" />}
-            <span>Painel Admin</span>
-          </button>
         </div>
       </div>
     </header>

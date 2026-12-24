@@ -1,5 +1,4 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged, User } from 'firebase/auth';
 import {
   ArrowLeft,
   BookOpen,
@@ -33,20 +32,10 @@ import {
 } from './lib/aggregation';
 import { BuiltinDataset, loadBuiltinCsvDataset, loadBuiltinUfDataset } from './lib/csvParser';
 import {
-  checkIsAdminUser,
-  collectAvailableYears,
-  EMPTY_MANIFEST,
-  fetchBrasilAllYears,
-  fetchManifest,
-  fetchUfMunicipalData,
-  mergeYearlyRecordMaps,
-} from './lib/dataService';
-import {
   exportFilteredCsv,
   exportMapPng,
   formatFiltersSummary,
 } from './lib/exportUtils';
-import { auth, BOOTSTRAPPED_OWNER_EMAIL } from './lib/firebase';
 import {
   fetchAllMunicipalityDirectory,
   fetchIbgeMalha,
@@ -67,7 +56,6 @@ import {
   FilterState,
   INITIAL_FILTERS,
   LocalityRecord,
-  Manifest,
   MetricMode,
   PeriodWindow,
   PopSizeBracket,
@@ -76,9 +64,6 @@ import {
 } from './types/data';
 
 // Code-splitting: abas secundárias e modais são baixados sob demanda
-const AdminPanel = lazy(() =>
-  import('./components/AdminPanel').then((m) => ({ default: m.AdminPanel })),
-);
 const CitationModal = lazy(() =>
   import('./components/CitationModal').then((m) => ({ default: m.CitationModal })),
 );
@@ -108,25 +93,20 @@ function TabLoadingFallback() {
   );
 }
 
+const PRELIMINARY_YEARS = [2025];
+const POPULATION_SOURCE_NOTE =
+  'A população de referência utiliza os Censos do IBGE (1996, 2000, 2007, 2010 e 2022) e estimativas/projeções oficiais do IBGE para os anos intercensitários.';
+
 // Feature flag: mantém toda a funcionalidade de bairros/subdivisões dentro do site, porém oculta por enquanto.
 // Para reativar o duplo clique município → bairros e o botão "Ver divisões / bairros", altere para true.
 const ENABLE_BAIRROS_DRILLDOWN = false;
 
 function DashboardApp() {
-  // Auth state
-  const [user, setUser] = useState<User | null>(null);
-  const [isAuthorizedAdmin, setIsAuthorizedAdmin] = useState(false);
-
-  // Remote Firestore + bundled baseline data state
+  // Static JSON baseline data state
   const [builtinData, setBuiltinData] = useState<BuiltinDataset | null>(null);
-  const [firestoreManifest, setFirestoreManifest] = useState<Manifest | null>(null);
-  const [firestoreBrasilData, setFirestoreBrasilData] = useState<
-    Record<number, Record<string, LocalityRecord>>
-  >({});
   const [ufDataByCode, setUfDataByCode] = useState<
     Record<string, Record<number, Record<string, LocalityRecord>>>
   >({});
-  const loadedRemoteUfsRef = useRef<Set<string>>(new Set());
   const [dataLoading, setDataLoading] = useState(true);
 
   // Initial URL query parameters (parsed once on mount)
@@ -187,86 +167,33 @@ function DashboardApp() {
   // UI overlays & feedback
   const [activeTab, setActiveTab] = useState<DashboardTabKey>('mapa');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const [adminOpen, setAdminOpen] = useState(false);
   const [citationOpen, setCitationOpen] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const [exportingPng, setExportingPng] = useState(false);
   const [sidebarHighlight, setSidebarHighlight] = useState(false);
 
-  // Subscribe to Firebase Auth
-  useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (nextUser) => {
-      setUser(nextUser);
-      if (!nextUser) {
-        setIsAuthorizedAdmin(false);
-        return;
-      }
-      if (
-        nextUser.emailVerified &&
-        nextUser.email?.toLowerCase() === BOOTSTRAPPED_OWNER_EMAIL.toLowerCase()
-      ) {
-        setIsAuthorizedAdmin(true);
-        return;
-      }
-      if (nextUser.emailVerified) {
-        const listed = await checkIsAdminUser(nextUser.uid);
-        setIsAuthorizedAdmin(listed);
-      } else {
-        setIsAuthorizedAdmin(false);
-      }
-    });
-    return unsub;
-  }, []);
-
-  // Load bundled full-Brazil JSON + Firestore manifest + Brasil data on boot
+  // Load bundled full-Brazil JSON on boot
   useEffect(() => {
     let active = true;
     async function boot() {
       setDataLoading(true);
       try {
-        const [builtin, m, br] = await Promise.all([
-          loadBuiltinCsvDataset(),
-          fetchManifest().catch((err) => {
-            console.warn('Firestore manifest indisponível, usando base integrada:', err);
-            return null;
-          }),
-          fetchBrasilAllYears().catch((err) => {
-            console.warn('Firestore brasil_years indisponível, usando base integrada:', err);
-            return {};
-          }),
-        ]);
+        const builtin = await loadBuiltinCsvDataset();
         if (!active) return;
 
         if (builtin) {
           setBuiltinData(builtin);
-          setUfDataByCode((prev) => ({ ...builtin.ufDataByCode, ...prev }));
-        }
-        setFirestoreManifest(m || EMPTY_MANIFEST);
-        setFirestoreBrasilData(br);
-
-        const mergedYears = collectAvailableYears({
-          manifestYears: m?.years,
-          brasilData: { ...(builtin?.brasilData || {}), ...br },
-          availableUfs: { ...(builtin?.availableUfs || {}), ...(m?.availableUfs || {}) },
-          extraYears: builtin?.years,
-        });
-
-        if (mergedYears.length > 0) {
+          const years = builtin.years.length > 0 ? builtin.years : DEFAULT_YEARS;
           const urlYear = initialUrlState.year;
           const preferred =
-            urlYear && mergedYears.includes(urlYear)
-              ? urlYear
-              : (m?.defaultYear ?? EMPTY_MANIFEST.defaultYear);
-          setSelectedYear(
-            mergedYears.includes(preferred) ? preferred : mergedYears[mergedYears.length - 1],
-          );
+            urlYear && years.includes(urlYear) ? urlYear : years[years.length - 1];
+          setSelectedYear(preferred);
         } else {
           setSelectedYear(DEFAULT_YEARS[DEFAULT_YEARS.length - 1]);
         }
         urlBootReadyRef.current = true;
       } catch (err) {
         console.error('Erro ao carregar dados iniciais:', err);
-        if (active) setFirestoreManifest(EMPTY_MANIFEST);
       } finally {
         if (active) setDataLoading(false);
       }
@@ -330,42 +257,22 @@ function DashboardApp() {
     pinnedCompare,
   ]);
 
-  // Merge Firestore data on top of bundled JSON baseline (non-destructive per locality/field)
-  const brasilData = useMemo<Record<number, Record<string, LocalityRecord>>>(() => {
-    if (!builtinData) return firestoreBrasilData;
-    return mergeYearlyRecordMaps(builtinData.brasilData, firestoreBrasilData);
-  }, [builtinData, firestoreBrasilData]);
+  const brasilData = useMemo<Record<number, Record<string, LocalityRecord>>>(
+    () => builtinData?.brasilData || {},
+    [builtinData],
+  );
 
-  const manifest = useMemo<Manifest>(() => {
-    const base = firestoreManifest || EMPTY_MANIFEST;
-    const mergedUfs = builtinData
-      ? { ...builtinData.availableUfs, ...base.availableUfs }
-      : base.availableUfs;
-    const mergedDimensions = builtinData
-      ? { ...builtinData.availableDimensions, ...base.availableDimensions }
-      : base.availableDimensions;
-    const years = collectAvailableYears({
-      manifestYears: base.years,
-      brasilData,
-      availableUfs: mergedUfs,
-      ufDataByCode,
-      extraYears: builtinData?.years,
-    });
-    return {
-      ...base,
-      years,
-      defaultYear:
-        years.length > 0
-          ? years.includes(base.defaultYear)
-            ? base.defaultYear
-            : years[years.length - 1]
-          : base.defaultYear,
-      availableUfs: mergedUfs,
-      availableDimensions: mergedDimensions,
-    };
-  }, [builtinData, firestoreManifest, brasilData, ufDataByCode]);
+  const availableUfs = useMemo(
+    () => builtinData?.availableUfs || {},
+    [builtinData],
+  );
 
-  // Load IBGE GeoJSON + municipal names / subdivisions & static/Firestore data (on demand per UF)
+  const availableDimensions = useMemo(
+    () => builtinData?.availableDimensions || {},
+    [builtinData],
+  );
+
+  // Load IBGE GeoJSON + municipal names / subdivisions & static UF JSON (on demand per UF)
   const loadMapView = useCallback(
     async (nextLevel: 'BR' | 'UF' | 'MUN', ufCode: string | null, munCode: string | null) => {
       const reqId = ++mapRequestIdRef.current;
@@ -386,50 +293,36 @@ function DashboardApp() {
           setSelectedBairroCode(null);
           setSubdivisions(null);
           setSubdivisionsLoading(false);
-          const hasRemoteUf = Boolean(firestoreManifest?.availableUfs?.[ufCode]);
-          const [geo, names, staticUfData, remoteUfData] = await Promise.all([
+          const [geo, names, staticUfData] = await Promise.all([
             fetchIbgeMalha('UF', ufCode),
             fetchMunicipalityNames(ufCode),
             loadBuiltinUfDataset(ufCode),
-            hasRemoteUf ? fetchUfMunicipalData(ufCode).catch(() => ({})) : Promise.resolve({}),
           ]);
           if (reqId !== mapRequestIdRef.current) return;
           setGeojson(geo);
           setMunicipalityNames(names);
-          if (hasRemoteUf && Object.keys(remoteUfData).length > 0) {
-            loadedRemoteUfsRef.current.add(ufCode);
-          }
-          const mergedUf = mergeYearlyRecordMaps(staticUfData, remoteUfData);
-          if (Object.keys(mergedUf).length > 0) {
+          if (Object.keys(staticUfData).length > 0) {
             setUfDataByCode((prev) => ({
               ...prev,
-              [ufCode]: mergedUf,
+              [ufCode]: staticUfData,
             }));
           }
         } else {
           // Municipal detail view: prefer official IBGE Censo 2022 bairros/distritos/subdistritos polygons
           setSubdivisionsLoading(true);
           setSelectedBairroCode(null);
-          const hasRemoteUf = Boolean(firestoreManifest?.availableUfs?.[ufCode]);
-          const [names, code7, bairros, staticUfData, remoteUfData] = await Promise.all([
+          const [names, code7, bairros, staticUfData] = await Promise.all([
             fetchMunicipalityNames(ufCode),
             resolveMunicipalityCode7(ufCode, munCode),
             fetchMunicipalityBairros(munCode),
             loadBuiltinUfDataset(ufCode),
-            hasRemoteUf && !loadedRemoteUfsRef.current.has(ufCode)
-              ? fetchUfMunicipalData(ufCode).catch(() => ({}))
-              : Promise.resolve({}),
           ]);
           if (reqId !== mapRequestIdRef.current) return;
           setMunicipalityNames(names);
-          if (hasRemoteUf && Object.keys(remoteUfData).length > 0) {
-            loadedRemoteUfsRef.current.add(ufCode);
-          }
-          const mergedUf = mergeYearlyRecordMaps(staticUfData, remoteUfData);
-          if (Object.keys(mergedUf).length > 0) {
+          if (Object.keys(staticUfData).length > 0) {
             setUfDataByCode((prev) => ({
               ...prev,
-              [ufCode]: mergedUf,
+              [ufCode]: staticUfData,
             }));
           }
 
@@ -467,7 +360,7 @@ function DashboardApp() {
         }
       }
     },
-    [firestoreManifest],
+    [],
   );
 
   const mapMunTarget = level === 'MUN' ? focusedMunCode : null;
@@ -477,15 +370,11 @@ function DashboardApp() {
   }, [level, activeUfCode, mapMunTarget, loadMapView]);
 
   const availableYears = useMemo(() => {
-    const detected = collectAvailableYears({
-      manifestYears: manifest?.years,
-      brasilData,
-      availableUfs: manifest?.availableUfs,
-      ufDataByCode,
-      extraYears: builtinData?.years,
-    });
-    return detected.length > 0 ? detected : DEFAULT_YEARS;
-  }, [manifest, brasilData, ufDataByCode, builtinData]);
+    if (builtinData?.years && builtinData.years.length > 0) {
+      return builtinData.years;
+    }
+    return DEFAULT_YEARS;
+  }, [builtinData]);
 
   // Keep selectedYear strictly synchronized with availableYears if range shrinks or expands
   useEffect(() => {
@@ -858,8 +747,7 @@ function DashboardApp() {
   }, [quickSearch, municipalityDirectory]);
 
   const hasAnyData =
-    Object.keys(brasilData).length > 0 ||
-    Object.keys(manifest?.availableUfs || {}).length > 0;
+    Object.keys(brasilData).length > 0 || Object.keys(availableUfs).length > 0;
 
   const activeFilterCount =
     getActiveFilters(filters).reduce((acc, f) => acc + f.values.length, 0) +
@@ -1050,103 +938,14 @@ function DashboardApp() {
 
   const handleEnsureUfLoaded = useCallback(
     (ufCode: string) => {
-      const hasRemote = Boolean(firestoreManifest?.availableUfs?.[ufCode]);
-      const needRemote = hasRemote && !loadedRemoteUfsRef.current.has(ufCode);
-      const needStatic = !ufDataByCode[ufCode];
-      if (!needRemote && !needStatic) return;
-
-      void Promise.all([
-        loadBuiltinUfDataset(ufCode),
-        needRemote ? fetchUfMunicipalData(ufCode).catch(() => ({})) : Promise.resolve({}),
-      ]).then(([staticData, remoteData]) => {
-        if (needRemote) loadedRemoteUfsRef.current.add(ufCode);
-        const merged = mergeYearlyRecordMaps(staticData, remoteData);
-        if (Object.keys(merged).length > 0) {
-          setUfDataByCode((prev) => ({ ...prev, [ufCode]: merged }));
+      if (ufDataByCode[ufCode]) return;
+      void loadBuiltinUfDataset(ufCode).then((staticData) => {
+        if (Object.keys(staticData).length > 0) {
+          setUfDataByCode((prev) => ({ ...prev, [ufCode]: staticData }));
         }
       });
     },
-    [ufDataByCode, firestoreManifest],
-  );
-
-  const handleDataUpdated = useCallback(
-    (
-      nextManifest: Manifest,
-      nextBrasilData?: Record<number, Record<string, LocalityRecord>>,
-      updatedUfCode?: string | string[],
-    ) => {
-      setFirestoreManifest(nextManifest);
-      if (nextBrasilData) setFirestoreBrasilData(nextBrasilData);
-
-      if (typeof updatedUfCode === 'string') {
-        if (nextManifest.availableUfs?.[updatedUfCode]) {
-          loadedRemoteUfsRef.current.delete(updatedUfCode);
-          void Promise.all([
-            loadBuiltinUfDataset(updatedUfCode),
-            fetchUfMunicipalData(updatedUfCode, true),
-          ]).then(([staticData, fresh]) => {
-            loadedRemoteUfsRef.current.add(updatedUfCode);
-            setUfDataByCode((prev) => ({
-              ...prev,
-              [updatedUfCode]: mergeYearlyRecordMaps(staticData, fresh),
-            }));
-          });
-        } else {
-          // Deleted from Firestore: revert to built-in JSON slice if present
-          loadedRemoteUfsRef.current.delete(updatedUfCode);
-          void loadBuiltinUfDataset(updatedUfCode).then((staticData) => {
-            setUfDataByCode((prev) => {
-              const copy = { ...prev };
-              if (Object.keys(staticData).length > 0) {
-                copy[updatedUfCode] = staticData;
-              } else {
-                delete copy[updatedUfCode];
-              }
-              return copy;
-            });
-          });
-        }
-      } else if (Array.isArray(updatedUfCode) && updatedUfCode.length > 0) {
-        // After full-Brazil upload: invalidate remote flags so other UFs lazy-load fresh
-        for (const c of updatedUfCode) {
-          loadedRemoteUfsRef.current.delete(c);
-        }
-        if (activeUfCode && updatedUfCode.includes(activeUfCode)) {
-          void Promise.all([
-            loadBuiltinUfDataset(activeUfCode),
-            fetchUfMunicipalData(activeUfCode, true),
-          ]).then(([staticData, fresh]) => {
-            loadedRemoteUfsRef.current.add(activeUfCode);
-            setUfDataByCode((prev) => ({
-              ...prev,
-              [activeUfCode]: mergeYearlyRecordMaps(staticData, fresh),
-            }));
-          });
-        }
-      }
-
-      const nextYears = collectAvailableYears({
-        manifestYears: nextManifest.years,
-        brasilData: nextBrasilData
-          ? { ...(builtinData?.brasilData || {}), ...nextBrasilData }
-          : brasilData,
-        availableUfs: {
-          ...(builtinData?.availableUfs || {}),
-          ...nextManifest.availableUfs,
-        },
-        ufDataByCode,
-        extraYears: builtinData?.years,
-      });
-
-      const prevMax = availableYears[availableYears.length - 1];
-      const nextMax = nextYears[nextYears.length - 1];
-      if (nextMax !== undefined && (prevMax === undefined || nextMax > prevMax)) {
-        setSelectedYear(nextMax);
-      } else if (nextYears.length > 0 && !nextYears.includes(selectedYear)) {
-        setSelectedYear(nextYears[nextYears.length - 1]);
-      }
-    },
-    [selectedYear, builtinData, activeUfCode, brasilData, ufDataByCode, availableYears],
+    [ufDataByCode],
   );
 
   const rawSliderIndex = availableYears.indexOf(selectedYear);
@@ -1172,16 +971,16 @@ function DashboardApp() {
       : activeTab;
   const showSharedControls =
     safeActiveTab !== 'comparador' && safeActiveTab !== 'metodologia';
-  const isPreliminaryYear = (manifest?.preliminaryYears || [2025]).includes(selectedYear);
+  const isPreliminaryYear = PRELIMINARY_YEARS.includes(selectedYear);
 
   return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-white text-neutral-900">
       <Header
         onBrandClick={() => setActiveTab('mapa')}
-        onOpenAdmin={() => setAdminOpen(true)}
+        onOpenAdmin={() => {}}
         onOpenMobileFilters={() => setMobileFiltersOpen(true)}
         activeFilterCount={activeFilterCount}
-        isAdminSignedIn={isAuthorizedAdmin}
+        isAdminSignedIn={false}
       />
 
       <main className="flex-1 min-h-0 max-w-[1600px] w-full mx-auto px-4 lg:px-5 py-2.5 flex flex-col">
@@ -1193,7 +992,7 @@ function DashboardApp() {
               filters={filters}
               popSize={popSize}
               level={level}
-              availableDimensions={manifest?.availableDimensions || {}}
+              availableDimensions={availableDimensions}
               dimensionAvailability={dimensionAvailability}
               selectedYear={selectedYear}
               hasAnyData={hasAnyData}
@@ -1520,18 +1319,10 @@ function DashboardApp() {
               {safeActiveTab === 'mapa' && (
                 <div className="flex-1 min-h-0 flex flex-col">
                   {!dataLoading && !hasAnyData && (
-                    <div className="mb-2 px-3.5 py-2 bg-[#faf4f5] border border-[#e5c6cd] rounded text-xs text-neutral-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
-                      <span>
-                        Base limpa e pronta para receber seus arquivos. Dê duplo clique em qualquer
-                        estado para explorar a malha do IBGE ou envie seu primeiro CSV/JSON.
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setAdminOpen(true)}
-                        className="text-xs font-semibold text-[#6b1024] underline whitespace-nowrap shrink-0 cursor-pointer"
-                      >
-                        Abrir Painel Admin
-                      </button>
+                    <div className="mb-2 px-3.5 py-2 bg-[#faf4f5] border border-[#e5c6cd] rounded text-xs text-neutral-800 shrink-0">
+                      Não foi possível carregar a base de dados estática. Recarregue a página ou
+                      verifique se <code className="font-mono-num">public/data/brasil.json</code>{' '}
+                      está publicado.
                     </div>
                   )}
 
@@ -1554,7 +1345,7 @@ function DashboardApp() {
                           ? selectedBairroCode
                           : focusedMunCode
                     }
-                    availableUfs={manifest?.availableUfs || {}}
+                    availableUfs={availableUfs}
                     onRegionClick={handleRegionClick}
                     onRegionDoubleClick={handleRegionDoubleClick}
                     enableMunDrilldown={ENABLE_BAIRROS_DRILLDOWN}
@@ -1704,10 +1495,8 @@ function DashboardApp() {
                 <div className="flex-1 min-h-0 overflow-y-auto pr-0.5">
                   <Suspense fallback={<TabLoadingFallback />}>
                     <MethodologySection
-                      populationSourceNote={
-                        manifest?.populationSourceNote || EMPTY_MANIFEST.populationSourceNote || ''
-                      }
-                      preliminaryYears={manifest?.preliminaryYears || [2025]}
+                      populationSourceNote={POPULATION_SOURCE_NOTE}
+                      preliminaryYears={PRELIMINARY_YEARS}
                     />
                   </Suspense>
                 </div>
@@ -1737,7 +1526,7 @@ function DashboardApp() {
               }
               highlightPulse={sidebarHighlight}
               onPinFocused={handlePinFocused}
-              onOpenAdmin={() => setAdminOpen(true)}
+              onOpenAdmin={() => {}}
               hasAnyData={hasAnyData}
             />
         </div>
@@ -1762,7 +1551,7 @@ function DashboardApp() {
               filters={filters}
               popSize={popSize}
               level={level}
-              availableDimensions={manifest?.availableDimensions || {}}
+              availableDimensions={availableDimensions}
               dimensionAvailability={dimensionAvailability}
               selectedYear={selectedYear}
               hasAnyData={hasAnyData}
@@ -1786,21 +1575,6 @@ function DashboardApp() {
             periodLabel={periodLabel}
             filtersSummary={filtersSummary}
             shareUrl={shareUrl}
-          />
-        </Suspense>
-      )}
-
-      {/* Internal Admin Panel */}
-      {adminOpen && (
-        <Suspense fallback={null}>
-          <AdminPanel
-            isOpen={adminOpen}
-            onClose={() => setAdminOpen(false)}
-            user={user}
-            isAuthorizedAdmin={isAuthorizedAdmin}
-            manifest={firestoreManifest}
-            brasilData={firestoreBrasilData}
-            onDataUpdated={handleDataUpdated}
           />
         </Suspense>
       )}
