@@ -19,7 +19,7 @@ export function MethodologySection({
         <p className="text-xs text-neutral-600 mt-1 leading-relaxed max-w-3xl">
           Esta plataforma foi desenhada para visualizar dados públicos agregados de mortalidade no
           Brasil com transparência estatística, drill-down por código oficial do IBGE e atualização
-          descomplicada via painel administrativo.
+          periódica a partir de bases públicas oficiais.
         </p>
       </div>
 
