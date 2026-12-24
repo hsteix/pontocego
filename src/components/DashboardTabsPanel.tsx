@@ -24,6 +24,7 @@ import { MetricMode, PeriodWindow } from '../types/data';
 
 export type DashboardTabKey =
   | 'mapa'
+  | 'perfil'
   | 'sazonalidade'
   | 'serie'
   | 'ranking'

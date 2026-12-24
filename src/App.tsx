@@ -70,6 +70,11 @@ const CitationModal = lazy(() =>
 const ComparatorSection = lazy(() =>
   import('./components/ComparatorSection').then((m) => ({ default: m.ComparatorSection })),
 );
+const DemographicProfileTab = lazy(() =>
+  import('./components/DemographicProfileTab').then((m) => ({
+    default: m.DemographicProfileTab,
+  })),
+);
 const MethodologySection = lazy(() =>
   import('./components/MethodologySection').then((m) => ({ default: m.MethodologySection })),
 );
@@ -956,6 +961,7 @@ function DashboardApp() {
 
   const workspaceTabs: Array<{ key: DashboardTabKey; label: string }> = [
     { key: 'mapa', label: 'Mapa' },
+    { key: 'perfil', label: 'Perfil' },
     { key: 'sazonalidade', label: 'Sazonalidade' },
     { key: 'ranking', label: level === 'BR' ? 'Top 10 Estados' : 'Top 10 Municípios' },
     {
@@ -1430,7 +1436,19 @@ function DashboardApp() {
                 </div>
               )}
 
-{safeActiveTab === 'sazonalidade' && (
+              {safeActiveTab === 'perfil' && (
+                <Suspense fallback={<TabLoadingFallback />}>
+                  <DemographicProfileTab
+                    optionCounts={dimensionAvailability.optionCounts}
+                    scopeTitle={scopeTitle}
+                    periodLabel={periodLabel}
+                    selectedYear={selectedYear}
+                    fillHeight
+                  />
+                </Suspense>
+              )}
+
+              {safeActiveTab === 'sazonalidade' && (
                 <Suspense fallback={<TabLoadingFallback />}>
                   <SeasonalityChart
                     months={activeScopeSummary.months}
