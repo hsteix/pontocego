@@ -1436,10 +1436,12 @@ function DashboardApp() {
                 </div>
               )}
 
-              {safeActiveTab === 'perfil' && (
+{safeActiveTab === 'perfil' && (
                 <Suspense fallback={<TabLoadingFallback />}>
                   <DemographicProfileTab
                     optionCounts={dimensionAvailability.optionCounts}
+                    rawTotal={activeScopeSummary.pontoCego.rawTotal}
+                    hasActiveFilters={activeFilterCount > 0}
                     scopeTitle={scopeTitle}
                     periodLabel={periodLabel}
                     selectedYear={selectedYear}

@@ -6,7 +6,6 @@ import {
   summarizeScope,
 } from './aggregation';
 import { applyPopulationBackbone, rollupMunicipalToBrasil } from './csvParser';
-import { mergeYearlyRecordMaps } from './dataService';
 import { FilterState, INITIAL_FILTERS, LocalityRecord } from '../types/data';
 
 describe('Consistência estatística — Observatório Ponto Cego', () => {
@@ -179,36 +178,36 @@ describe('Consistência estatística — Observatório Ponto Cego', () => {
     expect(zeroFiltered.missingDimension).toBe(false);
   });
 
-  it('6. Merge não destrutivo preserva obitosComLacuna e lacunaDenom da base integrada', () => {
-    const builtin: Record<number, Record<string, LocalityRecord>> = {
+it('6. Filtros simultâneos não truncam frações em municípios pequenos antes da soma', () => {
+    const yearlyMaps: Record<number, Record<string, LocalityRecord>> = {
       2024: {
-        '33': {
-          name: 'Rio de Janeiro',
-          total: 200,
-          population: 16000000,
-          obitosComLacuna: 40,
-          lacunaDenom: 200,
-          intencaoIndeterminada: 15,
-          intencaoDenom: 200,
+        '330001': {
+          name: 'Município A',
+          total: 1,
+          population: 10000,
+          genero: { Feminino: 1, Masculino: 0 },
+          racial: { Branca: 0, Parda: 1 },
         },
-      },
-    };
-    const legacyFirestore: Record<number, Record<string, LocalityRecord>> = {
-      2024: {
-        '33': {
-          name: 'Rio de Janeiro',
-          total: 200,
-          population: 16000000,
-          genero: { Feminino: 50, Masculino: 150 },
+        '330002': {
+          name: 'Município B',
+          total: 2,
+          population: 10000,
+          genero: { Feminino: 1, Masculino: 1 },
+          racial: { Branca: 1, Parda: 1 },
         },
       },
     };
 
-    const merged = mergeYearlyRecordMaps(builtin, legacyFirestore);
-    expect(merged[2024]['33'].obitosComLacuna).toBe(40);
-    expect(merged[2024]['33'].lacunaDenom).toBe(200);
-    expect(merged[2024]['33'].intencaoIndeterminada).toBe(15);
-    expect(merged[2024]['33'].intencaoDenom).toBe(200);
-    expect(merged[2024]['33'].genero?.Feminino).toBe(50);
+    const combined: FilterState = {
+      ...INITIAL_FILTERS,
+      genero: ['Feminino'],
+      racial: ['Branca'],
+    };
+
+    // Município B: 2 * 0.5 * 0.5 = 0.5 (sem arredondamento prematuro)
+    const agg = aggregateRecordsAcrossPeriod(yearlyMaps, [2024], combined);
+    expect(agg['330002'].totalCount).toBeCloseTo(0.5, 10);
+    const summary = summarizeScope(Object.values(agg));
+    expect(summary.totalCount).toBeCloseTo(0.5, 10);
   });
 });

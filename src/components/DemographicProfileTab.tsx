@@ -13,6 +13,8 @@ import {
 
 interface DemographicProfileTabProps {
   optionCounts: Partial<Record<BreakdownDimensionKey, Record<string, number>>>;
+  rawTotal?: number;
+  hasActiveFilters?: boolean;
   scopeTitle: string;
   periodLabel: string;
   selectedYear: number;
@@ -23,7 +25,6 @@ interface DimensionConfig {
   key: BreakdownDimensionKey;
   title: string;
   options: FilterOption[];
-  note?: string;
 }
 
 const DIMENSIONS: DimensionConfig[] = [
@@ -37,6 +38,8 @@ const DIMENSIONS: DimensionConfig[] = [
 
 export function DemographicProfileTab({
   optionCounts,
+  rawTotal = 0,
+  hasActiveFilters = false,
   scopeTitle,
   periodLabel,
   selectedYear,
@@ -47,17 +50,46 @@ export function DemographicProfileTab({
   const cards = useMemo(() => {
     return DIMENSIONS.map((dim) => {
       const counts = optionCounts[dim.key] || {};
-      const allRows = dim.options
-        .filter((opt) => opt.value !== 'Todas')
+      const baseOptions = dim.options.filter((opt) => opt.value !== 'Todas');
+
+      const knownRows = baseOptions
+        .filter((opt) => opt.value !== 'Ignorado')
         .map((opt) => ({
           value: opt.value,
           label: opt.label,
           count: counts[opt.value] ?? 0,
-          isIgnored: opt.value === 'Ignorado',
+          isIgnored: false,
         }));
 
+      const knownSum = knownRows.reduce((acc, r) => acc + r.count, 0);
+      const explicitIgnored = counts['Ignorado'] ?? 0;
+      const hasDimensionData = knownSum + explicitIgnored > 0;
+
+      // Calcula a lacuna implícita (rawTotal - conhecidos) quando a base não exporta a coluna Ignorado
+      const totalIgnored =
+        hasDimensionData && rawTotal > knownSum
+          ? Math.max(explicitIgnored, rawTotal - knownSum)
+          : explicitIgnored;
+
+      const ignoredOpt = baseOptions.find((opt) => opt.value === 'Ignorado');
+      const allRows = [...knownRows];
+      if (ignoredOpt) {
+        allRows.push({
+          value: 'Ignorado',
+          label: ignoredOpt.label,
+          count: totalIgnored,
+          isIgnored: true,
+        });
+      } else if (totalIgnored > 0) {
+        allRows.push({
+          value: 'Ignorado',
+          label: 'Ignorado / Nulo',
+          count: totalIgnored,
+          isIgnored: true,
+        });
+      }
+
       const totalAll = allRows.reduce((acc, r) => acc + r.count, 0);
-      const ignoredCount = allRows.find((r) => r.isIgnored)?.count ?? 0;
       const visibleRows = excludeIgnored
         ? allRows.filter((r) => !r.isIgnored)
         : allRows;
@@ -69,6 +101,9 @@ export function DemographicProfileTab({
           ? nonIgnoredRows.reduce((best, cur) => (cur.count > best.count ? cur : best))
           : null;
 
+      const hasEarlyChildhood =
+        dim.key === 'faixaEtaria' && (counts['01-04'] ?? 0) > 0;
+
       return {
         ...dim,
         rows: visibleRows.map((r) => ({
@@ -77,12 +112,13 @@ export function DemographicProfileTab({
         })),
         totalAll,
         denom,
-        ignoredCount,
-        ignoredPct: totalAll > 0 ? (ignoredCount / totalAll) * 100 : 0,
+        ignoredCount: totalIgnored,
+        ignoredPct: totalAll > 0 ? (totalIgnored / totalAll) * 100 : 0,
         leader,
+        hasEarlyChildhood,
       };
     });
-  }, [optionCounts, excludeIgnored]);
+  }, [optionCounts, rawTotal, excludeIgnored]);
 
   const hasAnyProfileData = cards.some((c) => c.totalAll > 0);
 
@@ -134,6 +170,13 @@ export function DemographicProfileTab({
           </button>
         </div>
       </div>
+
+      {hasActiveFilters && (
+        <div className="px-3 py-1.5 bg-[#faf4f5] border border-[#e5c6cd] rounded text-[11px] text-neutral-700 shrink-0">
+          Esta aba exibe o <strong>universo total</strong> do território selecionado (os filtros
+          demográficos da barra lateral não cruzam estas distribuições marginais).
+        </div>
+      )}
 
       {!hasAnyProfileData ? (
         <div className="flex-1 min-h-[220px] flex items-center justify-center text-center border border-dashed border-[#dedede] rounded-md bg-white px-4">
@@ -223,6 +266,14 @@ export function DemographicProfileTab({
                   {card.key === 'racial' && selectedYear < 2000 ? (
                     <span className="text-amber-800">
                       Padronizada no SIM a partir de 2000.
+                    </span>
+                  ) : card.key === 'esc2010' && selectedYear < 2000 ? (
+                    <span className="text-amber-800">
+                      Quebra estrutural no SIM antes de 2000 (alta omissão).
+                    </span>
+                  ) : card.hasEarlyChildhood ? (
+                    <span className="text-amber-800">
+                      01–04 anos: possível erro de codificação no SIM.
                     </span>
                   ) : card.ignoredCount > 0 ? (
                     <span>

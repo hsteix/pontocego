@@ -101,8 +101,8 @@ export function getFilteredCount(
     return { count: null, estimated: false, missingDimension: true };
   }
 
-  return {
-    count: Math.round(record.total * factor),
+return {
+    count: record.total * factor,
     estimated: true,
     missingDimension: false,
   };
