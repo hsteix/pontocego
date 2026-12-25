@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'bun:test';
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
 import {
   aggregateRecordsAcrossPeriod,
   computePontoCegoFromCounts,
@@ -7,6 +8,14 @@ import {
 } from './aggregation';
 import { applyPopulationBackbone, rollupMunicipalToBrasil } from './csvParser';
 import { FilterState, INITIAL_FILTERS, LocalityRecord } from '../types/data';
+
+function assertCloseTo(actual: number | null, expected: number, epsilon = 1e-9) {
+  assert.ok(actual !== null, `Esperado número próximo de ${expected}, recebeu null`);
+  assert.ok(
+    Math.abs(actual - expected) <= epsilon,
+    `Esperado ${actual} próximo de ${expected} (±${epsilon})`,
+  );
+}
 
 describe('Consistência estatística — Observatório Ponto Cego', () => {
   it('1. Conservação de óbitos: soma municipal == total estadual no rollup', () => {
@@ -36,10 +45,10 @@ describe('Consistência estatística — Observatório Ponto Cego', () => {
     };
 
     const brasilByYear = rollupMunicipalToBrasil(municipalByYear);
-    expect(brasilByYear[2023]['33'].total).toBe(120 + 35);
-    expect(brasilByYear[2023]['33'].genero?.Feminino).toBe(40);
-    expect(brasilByYear[2023]['33'].genero?.Masculino).toBe(115);
-    expect(brasilByYear[2023]['35'].total).toBe(250);
+    assert.equal(brasilByYear[2023]['33'].total, 120 + 35);
+    assert.equal(brasilByYear[2023]['33'].genero?.Feminino, 40);
+    assert.equal(brasilByYear[2023]['33'].genero?.Masculino, 115);
+    assert.equal(brasilByYear[2023]['35'].total, 250);
   });
 
   it('2. Conservação populacional: município com 0 óbitos permanece no denominador estadual', () => {
@@ -61,14 +70,14 @@ describe('Consistência estatística — Observatório Ponto Cego', () => {
 
     applyPopulationBackbone(mergedByYear, popByYear);
 
-    expect(mergedByYear[2024]['330455'].population).toBe(6200000);
-    expect(mergedByYear[2024]['330093']).toBeDefined();
-    expect(mergedByYear[2024]['330093'].total).toBe(0);
-    expect(mergedByYear[2024]['330093'].population).toBe(10000);
+    assert.equal(mergedByYear[2024]['330455'].population, 6200000);
+    assert.ok(mergedByYear[2024]['330093']);
+    assert.equal(mergedByYear[2024]['330093'].total, 0);
+    assert.equal(mergedByYear[2024]['330093'].population, 10000);
 
     const brasil = rollupMunicipalToBrasil(mergedByYear);
-    expect(brasil[2024]['33'].total).toBe(100);
-    expect(brasil[2024]['33'].population).toBe(6210000);
+    assert.equal(brasil[2024]['33'].total, 100);
+    assert.equal(brasil[2024]['33'].population, 6210000);
   });
 
   it('3. Janela de 3 anos com 1 ano zerado: média 2/3 e taxa acumulada por pessoa-tempo', () => {
@@ -86,18 +95,18 @@ describe('Consistência estatística — Observatório Ponto Cego', () => {
 
     const agg = aggregateRecordsAcrossPeriod(yearlyMaps, [2022, 2023, 2024], INITIAL_FILTERS);
     const mun = agg['330093'];
-    expect(mun.yearsWithData).toBe(3);
-    expect(mun.sumCount).toBe(2);
-    expect(mun.totalCount).toBeCloseTo(2 / 3, 10);
-    expect(mun.sumPop).toBe(36000);
-    expect(mun.population).toBeCloseTo(12000, 10);
-    expect(mun.rate).toBeCloseTo((2 / 36000) * 100000, 10);
+    assert.equal(mun.yearsWithData, 3);
+    assert.equal(mun.sumCount, 2);
+    assertCloseTo(mun.totalCount, 2 / 3);
+    assert.equal(mun.sumPop, 36000);
+    assertCloseTo(mun.population, 12000);
+    assertCloseTo(mun.rate, (2 / 36000) * 100000);
 
     const summary = summarizeScope(Object.values(agg));
-    expect(summary.totalCount).toBeCloseTo(2 / 3, 10);
-    expect(summary.sumPop).toBe(36000);
-    expect(summary.rate).toBeCloseTo((2 / 36000) * 100000, 10);
-    expect(summary.isEstimated).toBe(false);
+    assertCloseTo(summary.totalCount, 2 / 3);
+    assert.equal(summary.sumPop, 36000);
+    assertCloseTo(summary.rate, (2 / 36000) * 100000);
+    assert.equal(summary.isEstimated, false);
   });
 
   it('4. Cobertura do Ponto Cego: município sem coluna complementar não dilui o percentual', () => {
@@ -121,11 +130,11 @@ describe('Consistência estatística — Observatório Ponto Cego', () => {
 
     const brasil = rollupMunicipalToBrasil(municipalByYear);
     const rj = brasil[2024]['33'];
-    expect(rj.total).toBe(200);
-    expect(rj.obitosComLacuna).toBe(20);
-    expect(rj.lacunaDenom).toBe(100);
-    expect(rj.intencaoIndeterminada).toBe(10);
-    expect(rj.intencaoDenom).toBe(100);
+    assert.equal(rj.total, 200);
+    assert.equal(rj.obitosComLacuna, 20);
+    assert.equal(rj.lacunaDenom, 100);
+    assert.equal(rj.intencaoIndeterminada, 10);
+    assert.equal(rj.intencaoDenom, 100);
 
     const pc = computePontoCegoFromCounts({
       rawTotal: rj.total,
@@ -134,10 +143,10 @@ describe('Consistência estatística — Observatório Ponto Cego', () => {
       intencaoIndeterminada: rj.intencaoIndeterminada,
       intencaoDenom: rj.intencaoDenom,
     });
-    expect(pc.hasExactLacuna).toBe(true);
-    expect(pc.lacunaPct).toBeCloseTo(20, 10); // Não diluído para 10%
-    expect(pc.lacunaCoveragePct).toBeCloseTo(50, 10);
-    expect(pc.subnotificacaoPct).toBeCloseTo((10 / (100 + 10)) * 100, 10);
+    assert.equal(pc.hasExactLacuna, true);
+    assertCloseTo(pc.lacunaPct, 20); // Não diluído para 10%
+    assertCloseTo(pc.lacunaCoveragePct, 50);
+    assertCloseTo(pc.subnotificacaoPct, (10 / (100 + 10)) * 100);
   });
 
   it('5. Filtros simultâneos (2+ dimensões) retornam estimated: true e propagam isEstimated', () => {
@@ -154,8 +163,8 @@ describe('Consistência estatística — Observatório Ponto Cego', () => {
       genero: ['Feminino'],
     };
     const exact = getFilteredCount(rec, singleFilter);
-    expect(exact.count).toBe(25);
-    expect(exact.estimated).toBe(false);
+    assert.equal(exact.count, 25);
+    assert.equal(exact.estimated, false);
 
     const combinedFilters: FilterState = {
       ...INITIAL_FILTERS,
@@ -163,22 +172,22 @@ describe('Consistência estatística — Observatório Ponto Cego', () => {
       racial: ['Branca'],
     };
     const est = getFilteredCount(rec, combinedFilters);
-    expect(est.count).toBe(15); // 100 * 0.25 * 0.60
-    expect(est.estimated).toBe(true);
+    assert.equal(est.count, 15); // 100 * 0.25 * 0.60
+    assert.equal(est.estimated, true);
 
     const agg = aggregateRecordsAcrossPeriod({ 2024: { '35': rec } }, [2024], combinedFilters);
-    expect(agg['35'].isEstimated).toBe(true);
+    assert.equal(agg['35'].isEstimated, true);
     const summary = summarizeScope(Object.values(agg));
-    expect(summary.isEstimated).toBe(true);
+    assert.equal(summary.isEstimated, true);
 
     // Município com 0 óbitos da espinha permanece com count 0 em filtro único
     const zeroRec: LocalityRecord = { name: 'Sem óbitos', total: 0, population: 5000 };
     const zeroFiltered = getFilteredCount(zeroRec, singleFilter);
-    expect(zeroFiltered.count).toBe(0);
-    expect(zeroFiltered.missingDimension).toBe(false);
+    assert.equal(zeroFiltered.count, 0);
+    assert.equal(zeroFiltered.missingDimension, false);
   });
 
-it('6. Filtros simultâneos não truncam frações em municípios pequenos antes da soma', () => {
+  it('6. Filtros simultâneos não truncam frações em municípios pequenos antes da soma', () => {
     const yearlyMaps: Record<number, Record<string, LocalityRecord>> = {
       2024: {
         '330001': {
@@ -206,8 +215,8 @@ it('6. Filtros simultâneos não truncam frações em municípios pequenos antes
 
     // Município B: 2 * 0.5 * 0.5 = 0.5 (sem arredondamento prematuro)
     const agg = aggregateRecordsAcrossPeriod(yearlyMaps, [2024], combined);
-    expect(agg['330002'].totalCount).toBeCloseTo(0.5, 10);
+    assertCloseTo(agg['330002'].totalCount, 0.5);
     const summary = summarizeScope(Object.values(agg));
-    expect(summary.totalCount).toBeCloseTo(0.5, 10);
+    assertCloseTo(summary.totalCount, 0.5);
   });
 });

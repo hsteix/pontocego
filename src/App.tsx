@@ -100,7 +100,7 @@ function TabLoadingFallback() {
 
 const PRELIMINARY_YEARS = [2025];
 const POPULATION_SOURCE_NOTE =
-  'A população de referência utiliza os Censos do IBGE (1996, 2000, 2007, 2010 e 2022) e estimativas/projeções oficiais do IBGE para os anos intercensitários.';
+  'A população de referência utiliza os Censos do IBGE (1996, 2000, 2007, 2010 e 2022) e estimativas/projeções oficiais do IBGE para os anos intercensitários. Em 2023, o denominador repete o Censo 2022 com retificações pontuais do IBGE/TCU; a transição entre a projeção de 2021, o Censo 2022 e a estimativa de 2024 pode gerar degraus pontuais nas taxas por 100 mil habitantes.';
 
 // Feature flag: mantém toda a funcionalidade de bairros/subdivisões dentro do site, porém oculta por enquanto.
 // Para reativar o duplo clique município → bairros e o botão "Ver divisões / bairros", altere para true.
