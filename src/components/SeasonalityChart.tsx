@@ -39,6 +39,12 @@ type SeasonalityPresetId =
   | 'pre_pandemia'
   | 'covid'
   | 'pos_pandemia'
+  | 'm_1999'
+  | 'm_2001'
+  | 'm_2003'
+  | 'm_2008'
+  | 'm_2015'
+  | 'm_2019'
   | 'm_2020'
   | 'm_2021'
   | 'm_2024'
@@ -125,6 +131,66 @@ const SEASONALITY_PRESETS: SeasonalityPreset[] = [
     start: 2022,
     end: 2024,
     description: 'Inflação, superendividamento e explosão das apostas online (sem 2025 preliminar).',
+  },
+  {
+    id: 'm_1999',
+    group: 'momento',
+    label: 'Crise Cambial (1999)',
+    shortLabel: '1999 · Crise Cambial',
+    start: 1999,
+    end: 1999,
+    highlightMonths: ['01', '02', '03', '04'],
+    description: 'Destaque em âmbar para Jan–Abr (desvalorização do Real e choque de juros).',
+  },
+  {
+    id: 'm_2001',
+    group: 'momento',
+    label: 'Apagão e Lei dos CAPS (2001)',
+    shortLabel: '2001 · Apagão / CAPS',
+    start: 2001,
+    end: 2001,
+    highlightMonths: ['04', '05', '06', '07', '08', '09'],
+    description: 'Destaque em âmbar para Abr–Set (Lei 10.216/2001 e racionamento de energia).',
+  },
+  {
+    id: 'm_2003',
+    group: 'momento',
+    label: 'Estatuto do Desarmamento (2003)',
+    shortLabel: '2003 · Desarmamento',
+    start: 2003,
+    end: 2003,
+    highlightMonths: ['12'],
+    description: 'Ano de aprovação do Estatuto do Desarmamento (dez/2003) e turbulência pós-eleitoral.',
+  },
+  {
+    id: 'm_2008',
+    group: 'momento',
+    label: 'Crise Financeira Global (2008)',
+    shortLabel: '2008 · Crise Global',
+    start: 2008,
+    end: 2008,
+    highlightMonths: ['09', '10', '11', '12'],
+    description: 'Destaque em âmbar para Set–Dez (contágio imediato da crise de 2008).',
+  },
+  {
+    id: 'm_2015',
+    group: 'momento',
+    label: 'Recessão, Setembro Amarelo e Mariana (2015)',
+    shortLabel: '2015 · Recessão / Mariana',
+    start: 2015,
+    end: 2015,
+    highlightMonths: ['09', '11', '12'],
+    description: 'Destaque em âmbar para Set (1º Setembro Amarelo) e Nov–Dez (rompimento em Mariana/MG).',
+  },
+  {
+    id: 'm_2019',
+    group: 'momento',
+    label: 'Brumadinho e Lei 13.819 (2019)',
+    shortLabel: '2019 · Brumadinho / Lei',
+    start: 2019,
+    end: 2019,
+    highlightMonths: ['01', '02', '04'],
+    description: 'Destaque em âmbar para Jan–Fev (Brumadinho/MG) e Abr (Política Nacional de Prevenção).',
   },
   {
     id: 'm_2020',
