@@ -3,7 +3,7 @@ import path from 'node:path';
 import Papa from 'papaparse';
 
 const ROOT = process.cwd();
-const ASSETS_DIR = path.join(ROOT, 'public', 'assets', 'aistudio');
+const ASSETS_DIR = path.join(ROOT, 'data-raw');
 const OUT_DIR = path.join(ROOT, 'public', 'data');
 const OUT_UF_DIR = path.join(OUT_DIR, 'uf');
 
@@ -185,7 +185,7 @@ function parseCsvFile(filePath) {
       }
     }
 
-for (const m of activeWide) {
+    for (const m of activeWide) {
       let sum = 0;
       for (const col of m.cols) sum += parseNumberSafe(row[col]);
       if (sum > 0) {
@@ -194,7 +194,7 @@ for (const m of activeWide) {
       }
       dimsFound.add(m.dim);
     }
-    
+
     if (!totalCol) {
       if (rec.racial) rec.total = Object.values(rec.racial).reduce((a, b) => a + b, 0);
       else if (rec.genero) rec.total = Object.values(rec.genero).reduce((a, b) => a + b, 0);
@@ -309,7 +309,9 @@ for (const [yrStr, munMap] of Object.entries(mergedByYear)) {
 
     if (!ufDataByCode[ufCode]) ufDataByCode[ufCode] = {};
     if (!ufDataByCode[ufCode][yr]) ufDataByCode[ufCode][yr] = {};
-    ufDataByCode[ufCode][yr][code6] = mun;
+    const { name: munName, ...munRest } = mun;
+    ufDataByCode[ufCode][yr][code6] =
+      munName && munName !== code6 ? mun : munRest;
 
     if (!statesMap[ufCode]) statesMap[ufCode] = { name: ufInfo.name, total: 0, population: 0 };
     const st = statesMap[ufCode];
