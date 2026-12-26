@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { Github, Mail, X } from 'lucide-react';
+import { BookOpen, Github, Mail, X } from 'lucide-react';
 
 interface AboutModalProps {
   isOpen: boolean;
@@ -36,7 +36,7 @@ export function AboutModal({ isOpen, onClose }: AboutModalProps) {
               Sobre o Observatório
             </h2>
             <p className="text-xs text-neutral-500 mt-0.5">
-              Autoria, propósito e contato
+              Autoria, propósito e trajetória de pesquisa
             </p>
           </div>
           <button
@@ -67,16 +67,34 @@ export function AboutModal({ isOpen, onClose }: AboutModalProps) {
             </p>
           </div>
 
-          <div className="pt-4 border-t border-[#efefef] space-y-2">
+          <div className="pt-4 border-t border-[#efefef] space-y-2.5">
             <h3 className="font-display text-[13.5px] font-semibold text-neutral-900">
               Quem faz
             </h3>
             <p>
               Idealizado e desenvolvido por <strong>André Teixeira</strong>, bacharel em Ciência
-              Política pela <strong>UNIRIO</strong>. O projeto é independente, sem fins lucrativos e
-              focado em transparência metodológica para pesquisadores, jornalistas e gestores
-              públicos.
+              Política pela <strong>UNIRIO</strong> e mestre em Ciência Política (
+              <em>Global Politics</em>) pela{' '}
+              <strong>Malmö University</strong>, na Suécia (2023). O projeto é independente, sem
+              fins lucrativos e voltado à transparência metodológica para pesquisadores, jornalistas
+              e gestores públicos.
             </p>
+
+            <div className="p-3 bg-[#fafafa] border border-[#e5e5e5] rounded space-y-1.5">
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[#6b1024]">
+                <BookOpen className="w-3.5 h-3.5 shrink-0" />
+                <span>Dissertação de Mestrado (Malmö University, 2023)</span>
+              </div>
+              <p className="font-medium text-neutral-900 text-[12px] leading-snug">
+                &ldquo;Suicide in Lithuania: The Consequences of the De-Sovietization Process
+                in-between 2000 and 2019&rdquo;
+              </p>
+              <p className="text-[11.5px] text-neutral-600 leading-relaxed">
+                Estudo comparado sobre os determinantes históricos, socioculturais e socioeconômicos
+                (PIB, desigualdade de renda/Gini e consumo de álcool) da mortalidade por suicídio na
+                Lituânia frente à Letônia e à Estônia no pós-URSS.
+              </p>
+            </div>
           </div>
 
           <div className="pt-4 border-t border-[#efefef] flex flex-wrap items-center gap-2">
