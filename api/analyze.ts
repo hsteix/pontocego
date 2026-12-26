@@ -137,9 +137,11 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
       });
     }
 
-    if (!response.ok) {
+if (!response.ok) {
+      const errBody = await response.text().catch(() => '');
+      console.error('Gemini API error:', response.status, errBody);
       return sendJson(res, 502, {
-        error: 'Não foi possível gerar a análise agora. Use o botão de copiar prompt como alternativa.',
+        error: `Não foi possível gerar a análise agora (erro ${response.status}). Use o botão de copiar prompt como alternativa.`,
         code: 'UPSTREAM',
       });
     }
