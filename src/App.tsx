@@ -67,6 +67,9 @@ import {
 const CitationModal = lazy(() =>
   import('./components/CitationModal').then((m) => ({ default: m.CitationModal })),
 );
+const ChangelogModal = lazy(() =>
+  import('./components/ChangelogModal').then((m) => ({ default: m.ChangelogModal })),
+);
 const ComparatorSection = lazy(() =>
   import('./components/ComparatorSection').then((m) => ({ default: m.ComparatorSection })),
 );
@@ -173,6 +176,7 @@ function DashboardApp() {
   const [activeTab, setActiveTab] = useState<DashboardTabKey>('mapa');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [citationOpen, setCitationOpen] = useState(false);
+  const [changelogOpen, setChangelogOpen] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const [exportingPng, setExportingPng] = useState(false);
   const [sidebarHighlight, setSidebarHighlight] = useState(false);
@@ -980,12 +984,13 @@ function DashboardApp() {
     safeActiveTab !== 'comparador' && safeActiveTab !== 'metodologia';
   const isPreliminaryYear = PRELIMINARY_YEARS.includes(selectedYear);
 
-  return (
+return (
     <div className="min-h-screen lg:h-screen lg:overflow-hidden flex flex-col bg-white text-neutral-900">
       <Header
         onBrandClick={() => setActiveTab('mapa')}
         onOpenAdmin={() => {}}
         onOpenMobileFilters={showSidebars ? () => setMobileFiltersOpen(true) : undefined}
+        onOpenChangelog={() => setChangelogOpen(true)}
         activeFilterCount={activeFilterCount}
         isAdminSignedIn={false}
       />
@@ -1608,6 +1613,15 @@ function DashboardApp() {
             periodLabel={periodLabel}
             filtersSummary={filtersSummary}
             shareUrl={shareUrl}
+          />
+        </Suspense>
+      )}
+      {/* Changelog / Patch Notes Modal */}
+      {changelogOpen && (
+        <Suspense fallback={null}>
+          <ChangelogModal
+            isOpen={changelogOpen}
+            onClose={() => setChangelogOpen(false)}
           />
         </Suspense>
       )}

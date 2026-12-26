@@ -1,9 +1,11 @@
-import { SlidersHorizontal } from 'lucide-react';
+import { History, SlidersHorizontal } from 'lucide-react';
+import { APP_VERSION } from '../data/changelog';
 
 interface HeaderProps {
   onBrandClick: () => void;
   onOpenAdmin?: () => void;
   onOpenMobileFilters?: () => void;
+  onOpenChangelog?: () => void;
   activeFilterCount: number;
   isAdminSignedIn?: boolean;
 }
@@ -11,6 +13,7 @@ interface HeaderProps {
 export function Header({
   onBrandClick,
   onOpenMobileFilters,
+  onOpenChangelog,
   activeFilterCount,
 }: HeaderProps) {
   return (
@@ -52,13 +55,27 @@ export function Header({
           <span>Observatório Ponto Cego</span>
         </button>
 
-        {/* Zone 2: Mobile filter drawer button */}
+        {/* Zone 2: Changelog badge + Mobile filter drawer button */}
         <div className="flex items-center gap-2 shrink-0">
+          {onOpenChangelog && (
+            <button
+              type="button"
+              onClick={onOpenChangelog}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium text-neutral-600 hover:text-[#6b1024] bg-[#fafafa] hover:bg-[#faf4f5] border border-[#e2e2e2] hover:border-[#e5c6cd] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              title="Ver notas de atualização"
+            >
+              <History className="w-3.5 h-3.5" />
+              <span className="font-mono-num font-semibold">{APP_VERSION}</span>
+              <span className="hidden sm:inline text-neutral-400">·</span>
+              <span className="hidden sm:inline">Novidades</span>
+            </button>
+          )}
+
           {onOpenMobileFilters && (
             <button
               type="button"
               onClick={onOpenMobileFilters}
-              className="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-neutral-800 bg-[#f4f4f4] hover:bg-[#e9e9e9] border border-[#e0e0e0] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              className="lg:hidden inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-neutral-800 bg-[#f4f4f4] hover:bg-[#e9e9e9] border border-[#e0e0e0] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               aria-label="Abrir filtros"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
