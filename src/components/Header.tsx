@@ -1,4 +1,4 @@
-import { History, SlidersHorizontal } from 'lucide-react';
+import { History, Info, SlidersHorizontal } from 'lucide-react';
 import { APP_VERSION } from '../data/changelog';
 
 interface HeaderProps {
@@ -6,6 +6,7 @@ interface HeaderProps {
   onOpenAdmin?: () => void;
   onOpenMobileFilters?: () => void;
   onOpenChangelog?: () => void;
+  onOpenAbout?: () => void;
   activeFilterCount: number;
   isAdminSignedIn?: boolean;
 }
@@ -14,6 +15,7 @@ export function Header({
   onBrandClick,
   onOpenMobileFilters,
   onOpenChangelog,
+  onOpenAbout,
   activeFilterCount,
 }: HeaderProps) {
   return (
@@ -55,8 +57,20 @@ export function Header({
           <span>Observatório Ponto Cego</span>
         </button>
 
-        {/* Zone 2: Changelog badge + Mobile filter drawer button */}
+        {/* Zone 2: About + Changelog + Mobile filter drawer button */}
         <div className="flex items-center gap-2 shrink-0">
+          {onOpenAbout && (
+            <button
+              type="button"
+              onClick={onOpenAbout}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium text-neutral-600 hover:text-[#6b1024] bg-[#fafafa] hover:bg-[#faf4f5] border border-[#e2e2e2] hover:border-[#e5c6cd] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              title="Sobre o projeto e autoria"
+            >
+              <Info className="w-3.5 h-3.5" />
+              <span>Sobre</span>
+            </button>
+          )}
+
           {onOpenChangelog && (
             <button
               type="button"

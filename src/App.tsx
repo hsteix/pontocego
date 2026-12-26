@@ -70,6 +70,9 @@ const CitationModal = lazy(() =>
 const ChangelogModal = lazy(() =>
   import('./components/ChangelogModal').then((m) => ({ default: m.ChangelogModal })),
 );
+const AboutModal = lazy(() =>
+  import('./components/AboutModal').then((m) => ({ default: m.AboutModal })),
+);
 const ComparatorSection = lazy(() =>
   import('./components/ComparatorSection').then((m) => ({ default: m.ComparatorSection })),
 );
@@ -177,6 +180,7 @@ function DashboardApp() {
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [citationOpen, setCitationOpen] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
+  const [aboutOpen, setAboutOpen] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const [exportingPng, setExportingPng] = useState(false);
   const [sidebarHighlight, setSidebarHighlight] = useState(false);
@@ -991,6 +995,7 @@ return (
         onOpenAdmin={() => {}}
         onOpenMobileFilters={showSidebars ? () => setMobileFiltersOpen(true) : undefined}
         onOpenChangelog={() => setChangelogOpen(true)}
+        onOpenAbout={() => setAboutOpen(true)}
         activeFilterCount={activeFilterCount}
         isAdminSignedIn={false}
       />
@@ -1622,6 +1627,15 @@ return (
           <ChangelogModal
             isOpen={changelogOpen}
             onClose={() => setChangelogOpen(false)}
+          />
+        </Suspense>
+      )}
+      {/* About Modal */}
+      {aboutOpen && (
+        <Suspense fallback={null}>
+          <AboutModal
+            isOpen={aboutOpen}
+            onClose={() => setAboutOpen(false)}
           />
         </Suspense>
       )}
