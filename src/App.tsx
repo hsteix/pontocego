@@ -975,6 +975,7 @@ function DashboardApp() {
     activeTab === 'serie' || activeTab === 'pontoCego' || activeTab === 'observacoes'
       ? 'mapa'
       : activeTab;
+  const showSidebars = safeActiveTab === 'mapa' || safeActiveTab === 'ranking';
   const showSharedControls =
     safeActiveTab !== 'comparador' && safeActiveTab !== 'metodologia';
   const isPreliminaryYear = PRELIMINARY_YEARS.includes(selectedYear);
@@ -984,29 +985,35 @@ function DashboardApp() {
       <Header
         onBrandClick={() => setActiveTab('mapa')}
         onOpenAdmin={() => {}}
-        onOpenMobileFilters={() => setMobileFiltersOpen(true)}
+        onOpenMobileFilters={showSidebars ? () => setMobileFiltersOpen(true) : undefined}
         activeFilterCount={activeFilterCount}
         isAdminSignedIn={false}
       />
 
       <main className="flex-1 min-h-0 max-w-[1600px] w-full mx-auto px-4 lg:px-5 py-2.5 flex flex-col">
-        {/* Single-Viewport 3-Column Dashboard Shell: Exclusive Accordion Left + Tabbed Workspace Center + Fixed Summary Right */}
-        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-[238px_minmax(0,1fr)_278px] gap-3 lg:gap-4">
+        {/* Single-Viewport Dashboard Shell: 3 Columns on Mapa/Top 10, Full-Width on other tabs */}
+        <div
+          className={`flex-1 min-h-0 grid grid-cols-1 gap-3 lg:gap-4 ${
+            showSidebars ? 'lg:grid-cols-[238px_minmax(0,1fr)_278px]' : ''
+          }`}
+        >
           {/* Left Column: Exclusive Accordion Filters (Desktop) */}
-          <aside className="hidden lg:flex lg:flex-col min-h-0">
-            <FilterPanel
-              filters={filters}
-              popSize={popSize}
-              level={level}
-              availableDimensions={availableDimensions}
-              dimensionAvailability={dimensionAvailability}
-              selectedYear={selectedYear}
-              hasAnyData={hasAnyData}
-              onChange={handleFilterChange}
-              onPopSizeChange={setPopSize}
-              onReset={handleResetFilters}
-            />
-          </aside>
+          {showSidebars && (
+            <aside className="hidden lg:flex lg:flex-col min-h-0">
+              <FilterPanel
+                filters={filters}
+                popSize={popSize}
+                level={level}
+                availableDimensions={availableDimensions}
+                dimensionAvailability={dimensionAvailability}
+                selectedYear={selectedYear}
+                hasAnyData={hasAnyData}
+                onChange={handleFilterChange}
+                onPopSizeChange={setPopSize}
+                onReset={handleResetFilters}
+              />
+            </aside>
+          )}
 
           {/* Center Main Workspace */}
           <section className="flex flex-col min-w-0 min-h-0">
@@ -1047,193 +1054,194 @@ function DashboardApp() {
                 )}
             </div>
 
-              {/* Shared compact controls: Year slider + Scope/Search + Analytical toggles & KPI summary */}
-              {showSharedControls && (
-                <div className="shrink-0 space-y-1.5 mb-2">
-                  {/* Row 1: Year slider */}
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 px-0.5">
-                    <label
-                      htmlFor="year-slider"
-                      className="text-xs font-medium text-neutral-700 whitespace-nowrap shrink-0"
-                    >
-                      Escolha o ano:
-                    </label>
-                    <div className="flex items-center gap-2 flex-1 min-w-0">
-                      <span className="font-mono-num text-[11px] text-neutral-500 whitespace-nowrap shrink-0">
-                        {minSliderYear}
-                      </span>
-                      <input
-                        id="year-slider"
-                        type="range"
-                        min={0}
-                        max={Math.max(0, availableYears.length - 1)}
-                        value={sliderIndex}
-                        onChange={(e) => {
-                          const yr = availableYears[Number(e.target.value)];
-                          if (yr !== undefined) setSelectedYear(yr);
-                        }}
-                        className="year-slider flex-1 w-full cursor-pointer"
-                      />
-                      <span className="font-mono-num text-[11px] text-neutral-500 whitespace-nowrap shrink-0">
-                        {maxSliderYear}
-                      </span>
-                    </div>
-                    <span className="font-mono-num text-[13px] font-semibold text-neutral-900 w-12 sm:text-right shrink-0">
-                      {selectedYear}
-                      {isPreliminaryYear && (
-                        <span
-                          className="text-[#6b1024] ml-0.5"
-                          title="Ano com dados preliminares"
-                        >
-                          *
-                        </span>
-                      )}
+            {/* Shared compact controls: Year slider + Scope/Search + Analytical toggles & KPI summary */}
+            {showSharedControls && (
+              <div className="shrink-0 space-y-1.5 mb-2">
+                {/* Row 1: Year slider */}
+                <div className="flex flex-col sm:flex-row sm:items-center gap-1.5 sm:gap-3 px-0.5">
+                  <label
+                    htmlFor="year-slider"
+                    className="text-xs font-medium text-neutral-700 whitespace-nowrap shrink-0"
+                  >
+                    Escolha o ano:
+                  </label>
+                  <div className="flex items-center gap-2 flex-1 min-w-0">
+                    <span className="font-mono-num text-[11px] text-neutral-500 whitespace-nowrap shrink-0">
+                      {minSliderYear}
+                    </span>
+                    <input
+                      id="year-slider"
+                      type="range"
+                      min={0}
+                      max={Math.max(0, availableYears.length - 1)}
+                      value={sliderIndex}
+                      onChange={(e) => {
+                        const yr = availableYears[Number(e.target.value)];
+                        if (yr !== undefined) setSelectedYear(yr);
+                      }}
+                      className="year-slider flex-1 w-full cursor-pointer"
+                    />
+                    <span className="font-mono-num text-[11px] text-neutral-500 whitespace-nowrap shrink-0">
+                      {maxSliderYear}
                     </span>
                   </div>
+                  <span className="font-mono-num text-[13px] font-semibold text-neutral-900 w-12 sm:text-right shrink-0">
+                    {selectedYear}
+                    {isPreliminaryYear && (
+                      <span
+                        className="text-[#6b1024] ml-0.5"
+                        title="Ano com dados preliminares"
+                      >
+                        *
+                      </span>
+                    )}
+                  </span>
+                </div>
 
-                  {/* Row 2: Scope breadcrumb + Quick search */}
-                  <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[#efefef]">
-                    <div className="flex flex-wrap items-center gap-2 min-w-0">
-                      {(level === 'UF' || level === 'MUN') && (
+                {/* Row 2: Scope breadcrumb + Quick search */}
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-[#efefef]">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    {(level === 'UF' || level === 'MUN') && (
+                      <button
+                        type="button"
+                        onClick={handleBackToBrazil}
+                        className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-white bg-[#6b1024] hover:bg-[#54091b] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <ArrowLeft className="w-3 h-3" />
+                        <span>Brasil</span>
+                      </button>
+                    )}
+                    {level === 'MUN' && activeUfCode && (
+                      <button
+                        type="button"
+                        onClick={handleBackToState}
+                        className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-[#6b1024] bg-[#faf4f5] hover:bg-[#f3e5e8] border border-[#e5c6cd] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <ArrowLeft className="w-3 h-3" />
+                        <span>{UF_BY_CODE[activeUfCode]?.sigla || activeUfCode}</span>
+                      </button>
+                    )}
+                    <div className="text-xs sm:text-[13px] font-display font-semibold text-neutral-800 truncate">
+                      {scopeTitle}
+                    </div>
+                    {level === 'BR' && selectedUfOnBr && (
+                      <>
                         <button
                           type="button"
-                          onClick={handleBackToBrazil}
-                          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-white bg-[#6b1024] hover:bg-[#54091b] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                          onClick={() => handleRegionDoubleClick(selectedUfOnBr)}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-white bg-[#6b1024] hover:bg-[#54091b] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                         >
-                          <ArrowLeft className="w-3 h-3" />
-                          <span>Brasil</span>
+                          <span>Abrir municípios</span>
                         </button>
-                      )}
-                      {level === 'MUN' && activeUfCode && (
                         <button
                           type="button"
-                          onClick={handleBackToState}
-                          className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-[#6b1024] bg-[#faf4f5] hover:bg-[#f3e5e8] border border-[#e5c6cd] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                        >
-                          <ArrowLeft className="w-3 h-3" />
-                          <span>{UF_BY_CODE[activeUfCode]?.sigla || activeUfCode}</span>
-                        </button>
-                      )}
-                      <div className="text-xs sm:text-[13px] font-display font-semibold text-neutral-800 truncate">
-                        {scopeTitle}
-                      </div>
-                      {level === 'BR' && selectedUfOnBr && (
-                        <>
-                          <button
-                            type="button"
-                            onClick={() => handleRegionDoubleClick(selectedUfOnBr)}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-white bg-[#6b1024] hover:bg-[#54091b] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                          >
-                            <span>Abrir municípios</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setSelectedUfOnBr(null)}
-                            className="text-[11px] text-neutral-500 hover:text-neutral-900 underline whitespace-nowrap shrink-0 cursor-pointer"
-                          >
-                            Ver Brasil
-                          </button>
-                        </>
-                      )}
-                      {level === 'UF' && focusedMunCode && (
-                        <>
-                          {ENABLE_BAIRROS_DRILLDOWN && (
-                            <button
-                              type="button"
-                              onClick={() => setLevel('MUN')}
-                              className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-[#6b1024] bg-[#faf4f5] hover:bg-[#f3e5e8] border border-[#e5c6cd] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                            >
-                              <span>Ver divisões / bairros</span>
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => setFocusedMunCode(null)}
-                            className="text-[11px] text-neutral-500 hover:text-neutral-900 underline whitespace-nowrap shrink-0 cursor-pointer"
-                          >
-                            Ver estado
-                          </button>
-                        </>
-                      )}
-                      {level === 'MUN' && bairrosGeo && selectedBairroCode && (
-                        <button
-                          type="button"
-                          onClick={() => setSelectedBairroCode(null)}
+                          onClick={() => setSelectedUfOnBr(null)}
                           className="text-[11px] text-neutral-500 hover:text-neutral-900 underline whitespace-nowrap shrink-0 cursor-pointer"
                         >
-                          Ver município
+                          Ver Brasil
                         </button>
-                      )}
-                    </div>
-
-                    {/* Quick locality search */}
-                    <div className="relative w-full sm:w-64">
-                      <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                      <input
-                        type="text"
-                        value={quickSearch}
-                        onChange={(e) => {
-                          setQuickSearch(e.target.value);
-                          setActiveSuggestionIdx(0);
-                        }}
-                        onKeyDown={(e) => {
-                          if (!quickSearch || quickSuggestions.length === 0) return;
-                          if (e.key === 'ArrowDown') {
-                            e.preventDefault();
-                            setActiveSuggestionIdx((i) => (i + 1) % quickSuggestions.length);
-                          } else if (e.key === 'ArrowUp') {
-                            e.preventDefault();
-                            setActiveSuggestionIdx(
-                              (i) => (i - 1 + quickSuggestions.length) % quickSuggestions.length,
-                            );
-                          } else if (e.key === 'Enter') {
-                            e.preventDefault();
-                            const chosen =
-                              quickSuggestions[activeSuggestionIdx] || quickSuggestions[0];
-                            if (chosen) handlePickSuggestion(chosen);
-                          } else if (e.key === 'Escape') {
-                            setQuickSearch('');
-                          }
-                        }}
-                        placeholder="Buscar UF ou município..."
-                        aria-label="Buscar estado ou município para dar zoom automático"
-                        className="w-full pl-8 pr-6 py-1 text-[11.5px] bg-[#fafafa] border border-[#dcdcdc] rounded text-neutral-800 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#6b1024] focus:bg-white"
-                      />
-                      {quickSearch && (
+                      </>
+                    )}
+                    {level === 'UF' && focusedMunCode && (
+                      <>
+                        {ENABLE_BAIRROS_DRILLDOWN && (
+                          <button
+                            type="button"
+                            onClick={() => setLevel('MUN')}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-[#6b1024] bg-[#faf4f5] hover:bg-[#f3e5e8] border border-[#e5c6cd] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                          >
+                            <span>Ver divisões / bairros</span>
+                          </button>
+                        )}
                         <button
                           type="button"
-                          onClick={() => {
-                            setQuickSearch('');
-                            setActiveSuggestionIdx(0);
-                          }}
-                          className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 cursor-pointer"
-                          aria-label="Limpar busca"
+                          onClick={() => setFocusedMunCode(null)}
+                          className="text-[11px] text-neutral-500 hover:text-neutral-900 underline whitespace-nowrap shrink-0 cursor-pointer"
                         >
-                          <X className="w-3 h-3" />
+                          Ver estado
                         </button>
-                      )}
-                      {quickSearch && quickSuggestions.length > 0 && (
-                        <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white border border-[#e0e0e0] rounded shadow-md max-h-64 overflow-y-auto">
-                          {quickSuggestions.map((s, idx) => (
-                            <button
-                              key={`${s.kind}-${s.code}`}
-                              type="button"
-                              onClick={() => handlePickSuggestion(s)}
-                              onMouseEnter={() => setActiveSuggestionIdx(idx)}
-                              className={`w-full px-3 py-2 text-left border-b border-[#f0f0f0] last:border-b-0 cursor-pointer ${
-                                idx === activeSuggestionIdx ? 'bg-[#f3e5e8]' : 'hover:bg-[#faf4f5]'
-                              }`}
-                            >
-                              <div className="text-xs font-medium text-neutral-900">{s.label}</div>
-                              <div className="text-[11px] text-neutral-500">{s.sub}</div>
-                            </button>
-                          ))}
-                        </div>
-                      )}
-                    </div>
+                      </>
+                    )}
+                    {level === 'MUN' && bairrosGeo && selectedBairroCode && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedBairroCode(null)}
+                        className="text-[11px] text-neutral-500 hover:text-neutral-900 underline whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        Ver município
+                      </button>
+                    )}
                   </div>
 
-                  {/* Row 3: Metric / Period / Scale controls + Live inline KPI summary */}
+                  {/* Quick locality search */}
+                  <div className="relative w-full sm:w-64">
+                    <Search className="w-3.5 h-3.5 text-neutral-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      value={quickSearch}
+                      onChange={(e) => {
+                        setQuickSearch(e.target.value);
+                        setActiveSuggestionIdx(0);
+                      }}
+                      onKeyDown={(e) => {
+                        if (!quickSearch || quickSuggestions.length === 0) return;
+                        if (e.key === 'ArrowDown') {
+                          e.preventDefault();
+                          setActiveSuggestionIdx((i) => (i + 1) % quickSuggestions.length);
+                        } else if (e.key === 'ArrowUp') {
+                          e.preventDefault();
+                          setActiveSuggestionIdx(
+                            (i) => (i - 1 + quickSuggestions.length) % quickSuggestions.length,
+                          );
+                        } else if (e.key === 'Enter') {
+                          e.preventDefault();
+                          const chosen =
+                            quickSuggestions[activeSuggestionIdx] || quickSuggestions[0];
+                          if (chosen) handlePickSuggestion(chosen);
+                        } else if (e.key === 'Escape') {
+                          setQuickSearch('');
+                        }
+                      }}
+                      placeholder="Buscar UF ou município..."
+                      aria-label="Buscar estado ou município para dar zoom automático"
+                      className="w-full pl-8 pr-6 py-1 text-[11.5px] bg-[#fafafa] border border-[#dcdcdc] rounded text-neutral-800 placeholder:text-neutral-400 focus:outline-none focus:ring-2 focus:ring-[#6b1024] focus:bg-white"
+                    />
+                    {quickSearch && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuickSearch('');
+                          setActiveSuggestionIdx(0);
+                        }}
+                        className="absolute right-2 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-700 cursor-pointer"
+                        aria-label="Limpar busca"
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    )}
+                    {quickSearch && quickSuggestions.length > 0 && (
+                      <div className="absolute left-0 right-0 top-full mt-1 z-30 bg-white border border-[#e0e0e0] rounded shadow-md max-h-64 overflow-y-auto">
+                        {quickSuggestions.map((s, idx) => (
+                          <button
+                            key={`${s.kind}-${s.code}`}
+                            type="button"
+                            onClick={() => handlePickSuggestion(s)}
+                            onMouseEnter={() => setActiveSuggestionIdx(idx)}
+                            className={`w-full px-3 py-2 text-left border-b border-[#f0f0f0] last:border-b-0 cursor-pointer ${
+                              idx === activeSuggestionIdx ? 'bg-[#f3e5e8]' : 'hover:bg-[#faf4f5]'
+                            }`}
+                          >
+                            <div className="text-xs font-medium text-neutral-900">{s.label}</div>
+                            <div className="text-[11px] text-neutral-500">{s.sub}</div>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Row 3: Metric / Period / Scale controls + Live inline KPI summary */}
+                {safeActiveTab !== 'sazonalidade' && (
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <div
@@ -1318,214 +1326,216 @@ function DashboardApp() {
                       )}
                     </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
+            )}
 
-              {/* Active Tab Panel (fills remaining viewport height with zero outer page scroll) */}
-              {safeActiveTab === 'mapa' && (
-                <div className="flex-1 min-h-0 flex flex-col">
-                  {!dataLoading && !hasAnyData && (
-                    <div className="mb-2 px-3.5 py-2 bg-[#faf4f5] border border-[#e5c6cd] rounded text-xs text-neutral-800 shrink-0">
-                      Não foi possível carregar a base de dados estática. Recarregue a página ou
-                      verifique se <code className="font-mono-num">public/data/brasil.json</code>{' '}
-                      está publicado.
-                    </div>
-                  )}
+            {/* Active Tab Panel (fills remaining viewport height with zero outer page scroll) */}
+            {safeActiveTab === 'mapa' && (
+              <div className="flex-1 min-h-0 flex flex-col">
+                {!dataLoading && !hasAnyData && (
+                  <div className="mb-2 px-3.5 py-2 bg-[#faf4f5] border border-[#e5c6cd] rounded text-xs text-neutral-800 shrink-0">
+                    Não foi possível carregar a base de dados estática. Recarregue a página ou
+                    verifique se <code className="font-mono-num">public/data/brasil.json</code>{' '}
+                    está publicado.
+                  </div>
+                )}
 
-                  <ChoroplethMap
-                    geojson={geojson}
-                    loading={mapLoading}
-                    error={mapError}
-                    level={level}
-                    ufCode={activeUfCode || undefined}
-                    bairroKind={bairrosGeo?.kind || null}
-                    municipalMetric={level === 'MUN' ? focusedItem : undefined}
-                    metricsMap={metricsMap}
-                    municipalityNames={municipalityNames}
-                    metricMode={metricMode}
-                    scaleMode={scaleMode}
-                    selectedCode={
-                      level === 'BR'
-                        ? selectedUfOnBr
-                        : level === 'MUN' && bairrosGeo
-                          ? selectedBairroCode
-                          : focusedMunCode
-                    }
-                    availableUfs={availableUfs}
-                    onRegionClick={handleRegionClick}
-                    onRegionDoubleClick={handleRegionDoubleClick}
-                    enableMunDrilldown={ENABLE_BAIRROS_DRILLDOWN}
-                    onRetry={() => void loadMapView(level, activeUfCode, mapMunTarget)}
-                    svgRefExternal={mapSvgRef}
-                    onLegendTicksChange={setLegendTicks}
-                    fillHeight
-                  />
+                <ChoroplethMap
+                  geojson={geojson}
+                  loading={mapLoading}
+                  error={mapError}
+                  level={level}
+                  ufCode={activeUfCode || undefined}
+                  bairroKind={bairrosGeo?.kind || null}
+                  municipalMetric={level === 'MUN' ? focusedItem : undefined}
+                  metricsMap={metricsMap}
+                  municipalityNames={municipalityNames}
+                  metricMode={metricMode}
+                  scaleMode={scaleMode}
+                  selectedCode={
+                    level === 'BR'
+                      ? selectedUfOnBr
+                      : level === 'MUN' && bairrosGeo
+                        ? selectedBairroCode
+                        : focusedMunCode
+                  }
+                  availableUfs={availableUfs}
+                  onRegionClick={handleRegionClick}
+                  onRegionDoubleClick={handleRegionDoubleClick}
+                  enableMunDrilldown={ENABLE_BAIRROS_DRILLDOWN}
+                  onRetry={() => void loadMapView(level, activeUfCode, mapMunTarget)}
+                  svgRefExternal={mapSvgRef}
+                  onLegendTicksChange={setLegendTicks}
+                  fillHeight
+                />
 
-                  {level === 'MUN' && activeUfCode && focusedMunCode && (
-                    <div className="shrink-0 max-h-[160px] overflow-y-auto mt-2">
-                      <Suspense fallback={null}>
-                        <MunicipalitySubdivisionsPanel
-                          municipalityName={
-                            municipalityNames[focusedMunCode] || focusedItem?.name || focusedMunCode
-                          }
-                          ufSigla={UF_BY_CODE[activeUfCode]?.sigla || activeUfCode}
-                          code6={focusedMunCode}
-                          bairrosGeo={bairrosGeo}
-                          selectedBairroCode={selectedBairroCode}
-                          onSelectBairro={(code) =>
-                            setSelectedBairroCode((prev) => (prev === code ? null : code))
-                          }
-                          subdivisions={subdivisions}
-                          loading={subdivisionsLoading}
-                        />
-                      </Suspense>
-                    </div>
-                  )}
+                {level === 'MUN' && activeUfCode && focusedMunCode && (
+                  <div className="shrink-0 max-h-[160px] overflow-y-auto mt-2">
+                    <Suspense fallback={null}>
+                      <MunicipalitySubdivisionsPanel
+                        municipalityName={
+                          municipalityNames[focusedMunCode] || focusedItem?.name || focusedMunCode
+                        }
+                        ufSigla={UF_BY_CODE[activeUfCode]?.sigla || activeUfCode}
+                        code6={focusedMunCode}
+                        bairrosGeo={bairrosGeo}
+                        selectedBairroCode={selectedBairroCode}
+                        onSelectBairro={(code) =>
+                          setSelectedBairroCode((prev) => (prev === code ? null : code))
+                        }
+                        subdivisions={subdivisions}
+                        loading={subdivisionsLoading}
+                      />
+                    </Suspense>
+                  </div>
+                )}
 
-                  {/* Pinned Export, Share Link & Citation Action Bar */}
-                  <div className="mt-2 pt-2 border-t border-[#ececec] flex flex-wrap items-center justify-between gap-2 px-0.5 shrink-0">
-                    <div className="text-[11px] text-neutral-500 truncate max-w-full sm:max-w-[46%]">
-                      {filtersSummary}
-                    </div>
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => void handleExportMapPng()}
-                        disabled={exportingPng || mapLoading}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-neutral-700 hover:text-[#6b1024] bg-[#fafafa] border border-[#dcdcdc] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
-                      >
-                        <Download className="w-3.5 h-3.5" />
-                        <span>{exportingPng ? 'Gerando...' : 'Baixar PNG'}</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={handleExportCsv}
-                        disabled={Object.keys(metricsMap).length === 0}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-neutral-700 hover:text-[#6b1024] bg-[#fafafa] border border-[#dcdcdc] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
-                      >
-                        <FileSpreadsheet className="w-3.5 h-3.5" />
-                        <span>Baixar CSV</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleCopyShareLink()}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-neutral-700 hover:text-[#6b1024] bg-[#fafafa] border border-[#dcdcdc] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                      >
-                        {linkCopied ? (
-                          <>
-                            <Check className="w-3.5 h-3.5 text-emerald-700" />
-                            <span className="text-emerald-700">Link copiado</span>
-                          </>
-                        ) : (
-                          <>
-                            <Link2 className="w-3.5 h-3.5" />
-                            <span>Copiar link</span>
-                          </>
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setCitationOpen(true)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-[#6b1024] bg-[#faf4f5] border border-[#e5c6cd] hover:bg-[#f3e5e8] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                      >
-                        <BookOpen className="w-3.5 h-3.5" />
-                        <span>Como citar</span>
-                      </button>
-                    </div>
+                {/* Pinned Export, Share Link & Citation Action Bar */}
+                <div className="mt-2 pt-2 border-t border-[#ececec] flex flex-wrap items-center justify-between gap-2 px-0.5 shrink-0">
+                  <div className="text-[11px] text-neutral-500 truncate max-w-full sm:max-w-[46%]">
+                    {filtersSummary}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void handleExportMapPng()}
+                      disabled={exportingPng || mapLoading}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-neutral-700 hover:text-[#6b1024] bg-[#fafafa] border border-[#dcdcdc] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>{exportingPng ? 'Gerando...' : 'Baixar PNG'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleExportCsv}
+                      disabled={Object.keys(metricsMap).length === 0}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-neutral-700 hover:text-[#6b1024] bg-[#fafafa] border border-[#dcdcdc] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                    >
+                      <FileSpreadsheet className="w-3.5 h-3.5" />
+                      <span>Baixar CSV</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyShareLink()}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-neutral-700 hover:text-[#6b1024] bg-[#fafafa] border border-[#dcdcdc] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      {linkCopied ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-emerald-700" />
+                          <span className="text-emerald-700">Link copiado</span>
+                        </>
+                      ) : (
+                        <>
+                          <Link2 className="w-3.5 h-3.5" />
+                          <span>Copiar link</span>
+                        </>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCitationOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-[#6b1024] bg-[#faf4f5] border border-[#e5c6cd] hover:bg-[#f3e5e8] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      <BookOpen className="w-3.5 h-3.5" />
+                      <span>Como citar</span>
+                    </button>
                   </div>
                 </div>
-              )}
+              </div>
+            )}
 
-{safeActiveTab === 'perfil' && (
+            {safeActiveTab === 'perfil' && (
+              <Suspense fallback={<TabLoadingFallback />}>
+                <DemographicProfileTab
+                  optionCounts={dimensionAvailability.optionCounts}
+                  rawTotal={activeScopeSummary.pontoCego.rawTotal}
+                  hasActiveFilters={activeFilterCount > 0}
+                  scopeTitle={scopeTitle}
+                  periodLabel={periodLabel}
+                  selectedYear={selectedYear}
+                  fillHeight
+                />
+              </Suspense>
+            )}
+
+            {safeActiveTab === 'sazonalidade' && (
+              <Suspense fallback={<TabLoadingFallback />}>
+                <SeasonalityChart
+                  months={activeScopeSummary.months}
+                  heatmapRows={heatmapRows}
+                  scopeTitle={scopeTitle}
+                  scopeCode={level === 'BR' ? selectedUfOnBr || 'BR' : activeUfCode || 'BR'}
+                  isMunicipalScope={level !== 'BR' && Boolean(focusedMunCode)}
+                  periodLabel={periodLabel}
+                  filtersSummary={filtersSummary}
+                  fillHeight
+                />
+              </Suspense>
+            )}
+
+            {safeActiveTab === 'ranking' && (
+              <Suspense fallback={<TabLoadingFallback />}>
+                <RankingTab
+                  rankingTitle={rankingTitle}
+                  ranking={ranking}
+                  growthRanking={growthRanking}
+                  growthBaseYear={growthBaseYear}
+                  selectedYear={selectedYear}
+                  periodLabel={periodLabel}
+                  periodWindow={periodWindow}
+                  metricMode={metricMode}
+                  level={level}
+                  focusedCode={level === 'BR' ? selectedUfOnBr : focusedMunCode}
+                  filtersSummary={filtersSummary}
+                  onSelectItemAndViewMap={(item) => {
+                    handleSelectRankingItem(item);
+                    setActiveTab('mapa');
+                  }}
+                />
+              </Suspense>
+            )}
+
+            {safeActiveTab === 'comparador' && (
+              <div className="flex-1 min-h-0 overflow-y-auto pr-0.5">
                 <Suspense fallback={<TabLoadingFallback />}>
-                  <DemographicProfileTab
-                    optionCounts={dimensionAvailability.optionCounts}
-                    rawTotal={activeScopeSummary.pontoCego.rawTotal}
-                    hasActiveFilters={activeFilterCount > 0}
-                    scopeTitle={scopeTitle}
-                    periodLabel={periodLabel}
+                  <ComparatorSection
+                    pinned={pinnedCompare}
+                    onAdd={(item) =>
+                      setPinnedCompare((prev) =>
+                        prev.some((p) => p.id === item.id) || prev.length >= 3
+                          ? prev
+                          : [...prev, item],
+                      )
+                    }
+                    onRemove={(id) => setPinnedCompare((prev) => prev.filter((p) => p.id !== id))}
+                    brasilData={brasilData}
+                    ufDataCache={ufDataByCode}
+                    availableYears={availableYears}
                     selectedYear={selectedYear}
-                    fillHeight
-                  />
-                </Suspense>
-              )}
-
-              {safeActiveTab === 'sazonalidade' && (
-                <Suspense fallback={<TabLoadingFallback />}>
-                  <SeasonalityChart
-                    months={activeScopeSummary.months}
-                    heatmapRows={heatmapRows}
-                    scopeTitle={scopeTitle}
-                    scopeCode={level === 'BR' ? selectedUfOnBr || 'BR' : activeUfCode || 'BR'}
-                    isMunicipalScope={level !== 'BR' && Boolean(focusedMunCode)}
-                    periodLabel={periodLabel}
-                    filtersSummary={filtersSummary}
-                    fillHeight
-                  />
-                </Suspense>
-              )}
-
-              {safeActiveTab === 'ranking' && (
-                <Suspense fallback={<TabLoadingFallback />}>
-                  <RankingTab
-                    rankingTitle={rankingTitle}
-                    ranking={ranking}
-                    growthRanking={growthRanking}
-                    growthBaseYear={growthBaseYear}
-                    selectedYear={selectedYear}
-                    periodLabel={periodLabel}
-                    periodWindow={periodWindow}
+                    filters={filters}
                     metricMode={metricMode}
-                    level={level}
-                    focusedCode={level === 'BR' ? selectedUfOnBr : focusedMunCode}
-                    filtersSummary={filtersSummary}
-                    onSelectItemAndViewMap={(item) => {
-                      handleSelectRankingItem(item);
-                      setActiveTab('mapa');
-                    }}
+                    municipalityDirectory={municipalityDirectory}
+                    onEnsureUfLoaded={handleEnsureUfLoaded}
                   />
                 </Suspense>
-              )}
+              </div>
+            )}
 
-              {safeActiveTab === 'comparador' && (
-                <div className="flex-1 min-h-0 overflow-y-auto pr-0.5">
-                  <Suspense fallback={<TabLoadingFallback />}>
-                    <ComparatorSection
-                      pinned={pinnedCompare}
-                      onAdd={(item) =>
-                        setPinnedCompare((prev) =>
-                          prev.some((p) => p.id === item.id) || prev.length >= 3
-                            ? prev
-                            : [...prev, item],
-                        )
-                      }
-                      onRemove={(id) => setPinnedCompare((prev) => prev.filter((p) => p.id !== id))}
-                      brasilData={brasilData}
-                      ufDataCache={ufDataByCode}
-                      availableYears={availableYears}
-                      selectedYear={selectedYear}
-                      filters={filters}
-                      metricMode={metricMode}
-                      municipalityDirectory={municipalityDirectory}
-                      onEnsureUfLoaded={handleEnsureUfLoaded}
-                    />
-                  </Suspense>
-                </div>
-              )}
+            {safeActiveTab === 'metodologia' && (
+              <div className="flex-1 min-h-0 overflow-y-auto pr-0.5">
+                <Suspense fallback={<TabLoadingFallback />}>
+                  <MethodologySection
+                    populationSourceNote={POPULATION_SOURCE_NOTE}
+                    preliminaryYears={PRELIMINARY_YEARS}
+                  />
+                </Suspense>
+              </div>
+            )}
+          </section>
 
-              {safeActiveTab === 'metodologia' && (
-                <div className="flex-1 min-h-0 overflow-y-auto pr-0.5">
-                  <Suspense fallback={<TabLoadingFallback />}>
-                    <MethodologySection
-                      populationSourceNote={POPULATION_SOURCE_NOTE}
-                      preliminaryYears={PRELIMINARY_YEARS}
-                    />
-                  </Suspense>
-                </div>
-              )}
-            </section>
-
-            {/* Right Column: Persistent Dados Totais, Índice de Ponto Cego e Série Histórica */}
+          {/* Right Column: Persistent Dados Totais, Índice de Ponto Cego e Série Histórica */}
+          {showSidebars && (
             <RightSidebar
               scopeTitle={scopeTitle}
               periodLabel={periodLabel}
@@ -1551,6 +1561,7 @@ function DashboardApp() {
               onOpenAdmin={() => {}}
               hasAnyData={hasAnyData}
             />
+          )}
         </div>
       </main>
 

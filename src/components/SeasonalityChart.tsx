@@ -6,13 +6,14 @@ import {
   Cell,
   ComposedChart,
   Line,
+  ReferenceArea,
   ReferenceLine,
   ResponsiveContainer,
   Tooltip,
   XAxis,
   YAxis,
 } from 'recharts';
-import { Download } from 'lucide-react';
+import { Download, RotateCcw } from 'lucide-react';
 import { formatNumberBR, YearMonthRow } from '../lib/aggregation';
 import { exportSeasonalityPng } from '../lib/exportUtils';
 import { MONTH_LABELS, UF_BY_CODE } from '../types/data';
@@ -29,6 +30,7 @@ interface SeasonalityChartProps {
 }
 
 type DailyPeriodKey = '1996_2025' | '2016_2025';
+type BarMetricMode = 'count' | 'deviation';
 
 type SeasonalityPresetId =
   | 'panel'
@@ -54,7 +56,6 @@ interface SeasonalityPreset {
   id: SeasonalityPresetId;
   group: 'periodo' | 'momento';
   label: string;
-  shortLabel: string;
   start?: number;
   end?: number;
   highlightMonths?: string[];
@@ -65,15 +66,13 @@ const SEASONALITY_PRESETS: SeasonalityPreset[] = [
   {
     id: 'panel',
     group: 'periodo',
-    label: 'Filtro do painel',
-    shortLabel: 'Filtro do painel',
-    description: 'Usa o intervalo de anos selecionado na barra lateral.',
+    label: 'Filtro do painel (ano selecionado)',
+    description: 'Usa o intervalo de anos selecionado na barra superior.',
   },
   {
     id: 'all',
     group: 'periodo',
-    label: 'Série Completa (1996–2025)',
-    shortLabel: '1996–2025',
+    label: '1996–2025 · Série Completa',
     start: 1996,
     end: 2025,
     description: 'Linha de base geral de 30 anos do Observatório.',
@@ -81,8 +80,7 @@ const SEASONALITY_PRESETS: SeasonalityPreset[] = [
   {
     id: 'pos_real',
     group: 'periodo',
-    label: 'Pós-Real e Crises Iniciais (1996–2007)',
-    shortLabel: '1996–2007',
+    label: '1996–2007 · Pós-Real e Crises Iniciais',
     start: 1996,
     end: 2007,
     description: 'Crise cambial (98–99), Apagão (01) e expansão inicial dos CAPS.',
@@ -90,8 +88,7 @@ const SEASONALITY_PRESETS: SeasonalityPreset[] = [
   {
     id: 'pre_recessao',
     group: 'periodo',
-    label: 'Pré-Recessão / Início Digital (2008–2013)',
-    shortLabel: '2008–2013',
+    label: '2008–2013 · Pré-Recessão / Início Digital',
     start: 2008,
     end: 2013,
     description: 'Pós-crise global e início da massificação de smartphones e redes sociais.',
@@ -99,8 +96,7 @@ const SEASONALITY_PRESETS: SeasonalityPreset[] = [
   {
     id: 'recessao',
     group: 'periodo',
-    label: 'Recessão Econômica (2014–2016)',
-    shortLabel: '2014–2016',
+    label: '2014–2016 · Recessão Econômica',
     start: 2014,
     end: 2016,
     description: 'Queda acumulada do PIB, alta do desemprego e início do Setembro Amarelo (2015).',
@@ -108,17 +104,15 @@ const SEASONALITY_PRESETS: SeasonalityPreset[] = [
   {
     id: 'pre_pandemia',
     group: 'periodo',
-    label: 'Pré-Pandemia (2017–2019)',
-    shortLabel: '2017–2019',
+    label: '2017–2019 · Pré-Pandemia',
     start: 2017,
     end: 2019,
-    description: 'Referência limpa imediatamente anterior à COVID-19.',
+    description: 'Referência imediatamente anterior à pandemia de COVID-19.',
   },
   {
     id: 'covid',
     group: 'periodo',
-    label: 'Pandemia COVID-19 (2020–2021)',
-    shortLabel: '2020–2021',
+    label: '2020–2021 · Pandemia COVID-19',
     start: 2020,
     end: 2021,
     description: 'Isolamento social, luto coletivo e choque sanitário/econômico.',
@@ -126,8 +120,7 @@ const SEASONALITY_PRESETS: SeasonalityPreset[] = [
   {
     id: 'pos_pandemia',
     group: 'periodo',
-    label: 'Pós-Pandemia e Bets (2022–2024)',
-    shortLabel: '2022–2024',
+    label: '2022–2024 · Pós-Pandemia e Bets',
     start: 2022,
     end: 2024,
     description: 'Inflação, superendividamento e explosão das apostas online (sem 2025 preliminar).',
@@ -135,98 +128,88 @@ const SEASONALITY_PRESETS: SeasonalityPreset[] = [
   {
     id: 'm_1999',
     group: 'momento',
-    label: 'Crise Cambial (1999)',
-    shortLabel: '1999 · Crise Cambial',
+    label: '1999 · Crise Cambial',
     start: 1999,
     end: 1999,
     highlightMonths: ['01', '02', '03', '04'],
-    description: 'Destaque em âmbar para Jan–Abr (desvalorização do Real e choque de juros).',
+    description: 'Faixa destacada: Jan–Abr (desvalorização do Real e choque de juros).',
   },
   {
     id: 'm_2001',
     group: 'momento',
-    label: 'Apagão e Lei dos CAPS (2001)',
-    shortLabel: '2001 · Apagão / CAPS',
+    label: '2001 · Apagão e Lei dos CAPS',
     start: 2001,
     end: 2001,
     highlightMonths: ['04', '05', '06', '07', '08', '09'],
-    description: 'Destaque em âmbar para Abr–Set (Lei 10.216/2001 e racionamento de energia).',
+    description: 'Faixa destacada: Abr–Set (Lei 10.216/2001 e racionamento de energia).',
   },
   {
     id: 'm_2003',
     group: 'momento',
-    label: 'Estatuto do Desarmamento (2003)',
-    shortLabel: '2003 · Desarmamento',
+    label: '2003 · Estatuto do Desarmamento',
     start: 2003,
     end: 2003,
     highlightMonths: ['12'],
-    description: 'Ano de aprovação do Estatuto do Desarmamento (dez/2003) e turbulência pós-eleitoral.',
+    description: 'Faixa destacada: Dez (aprovação do Estatuto do Desarmamento).',
   },
   {
     id: 'm_2008',
     group: 'momento',
-    label: 'Crise Financeira Global (2008)',
-    shortLabel: '2008 · Crise Global',
+    label: '2008 · Crise Financeira Global',
     start: 2008,
     end: 2008,
     highlightMonths: ['09', '10', '11', '12'],
-    description: 'Destaque em âmbar para Set–Dez (contágio imediato da crise de 2008).',
+    description: 'Faixa destacada: Set–Dez (contágio imediato da crise financeira global).',
   },
   {
     id: 'm_2015',
     group: 'momento',
-    label: 'Recessão, Setembro Amarelo e Mariana (2015)',
-    shortLabel: '2015 · Recessão / Mariana',
+    label: '2015 · Recessão, Set. Amarelo e Mariana',
     start: 2015,
     end: 2015,
     highlightMonths: ['09', '11', '12'],
-    description: 'Destaque em âmbar para Set (1º Setembro Amarelo) e Nov–Dez (rompimento em Mariana/MG).',
+    description: 'Faixas destacadas: Set (1º Setembro Amarelo) e Nov–Dez (Mariana/MG).',
   },
   {
     id: 'm_2019',
     group: 'momento',
-    label: 'Brumadinho e Lei 13.819 (2019)',
-    shortLabel: '2019 · Brumadinho / Lei',
+    label: '2019 · Brumadinho e Lei 13.819',
     start: 2019,
     end: 2019,
     highlightMonths: ['01', '02', '04'],
-    description: 'Destaque em âmbar para Jan–Fev (Brumadinho/MG) e Abr (Política Nacional de Prevenção).',
+    description: 'Faixas destacadas: Jan–Fev (Brumadinho/MG) e Abr (Política Nacional de Prevenção).',
   },
   {
     id: 'm_2020',
     group: 'momento',
-    label: 'Início da Pandemia (2020)',
-    shortLabel: '2020 · Início COVID',
+    label: '2020 · Início da Pandemia COVID-19',
     start: 2020,
     end: 2020,
     highlightMonths: ['03', '04', '05', '06', '07', '08'],
-    description: 'Destaque em âmbar para Mar–Ago (choque inicial e isolamento).',
+    description: 'Faixa destacada: Mar–Ago (choque inicial e isolamento social).',
   },
   {
     id: 'm_2021',
     group: 'momento',
-    label: 'Pico Sanitário COVID-19 (2021)',
-    shortLabel: '2021 · Pico COVID',
+    label: '2021 · Pico Sanitário COVID-19',
     start: 2021,
     end: 2021,
     highlightMonths: ['03', '04', '05', '06'],
-    description: 'Destaque em âmbar para Mar–Jun (segunda onda e pico de óbitos no país).',
+    description: 'Faixa destacada: Mar–Jun (segunda onda e pico de óbitos no país).',
   },
   {
     id: 'm_2024',
     group: 'momento',
-    label: 'Enchentes no RS (2024)',
-    shortLabel: '2024 · Enchentes RS',
+    label: '2024 · Enchentes no RS',
     start: 2024,
     end: 2024,
     highlightMonths: ['05', '06', '07', '08', '09', '10', '11', '12'],
-    description: 'Destaque em âmbar para Mai–Dez (útil especialmente ao filtrar pelo RS).',
+    description: 'Faixa destacada: Mai–Dez (útil especialmente ao filtrar pelo Rio Grande do Sul).',
   },
   {
     id: 'm_2025',
     group: 'momento',
-    label: 'Ano Preliminar (2025)',
-    shortLabel: '2025 · Preliminar',
+    label: '2025 · Ano Preliminar',
     start: 2025,
     end: 2025,
     description: 'Dados preliminares de 2025 isolados para não distorcer a média de anos fechados.',
@@ -299,6 +282,32 @@ function getHeatColor(val: number, maxVal: number): string {
   return HEAT_STOPS[idx];
 }
 
+function getHighlightRanges(highlightMonths?: string[]): Array<{ x1: string; x2: string }> {
+  if (!highlightMonths || highlightMonths.length === 0) return [];
+  const idxs = Array.from(
+    new Set(
+      highlightMonths
+        .map((m) => Number(m) - 1)
+        .filter((i) => i >= 0 && i < MONTH_LABELS.length),
+    ),
+  ).sort((a, b) => a - b);
+
+  const ranges: Array<{ x1: string; x2: string }> = [];
+  let start = idxs[0];
+  let prev = idxs[0];
+  for (let i = 1; i < idxs.length; i += 1) {
+    if (idxs[i] === prev + 1) {
+      prev = idxs[i];
+    } else {
+      ranges.push({ x1: MONTH_LABELS[start], x2: MONTH_LABELS[prev] });
+      start = idxs[i];
+      prev = idxs[i];
+    }
+  }
+  ranges.push({ x1: MONTH_LABELS[start], x2: MONTH_LABELS[prev] });
+  return ranges;
+}
+
 export function SeasonalityChart({
   months,
   heatmapRows,
@@ -311,6 +320,7 @@ export function SeasonalityChart({
 }: SeasonalityChartProps) {
   const [viewMode, setViewMode] = useState<'bar' | 'heatmap' | 'daily'>('bar');
   const [selectedPresetId, setSelectedPresetId] = useState<SeasonalityPresetId>('panel');
+  const [barMetricMode, setBarMetricMode] = useState<BarMetricMode>('count');
   const [showHistoricalRef, setShowHistoricalRef] = useState(true);
   const [showAllYears, setShowAllYears] = useState(false);
   const [dailyPeriod, setDailyPeriod] = useState<DailyPeriodKey>('1996_2025');
@@ -346,7 +356,11 @@ export function SeasonalityChart({
 
   // Agregação mensal do recorte selecionado (filtro do painel ou preset de período/momento)
   const activeBarMonths = useMemo<Record<string, number>>(() => {
-    if (activePreset.id === 'panel' || activePreset.start === undefined || activePreset.end === undefined) {
+    if (
+      activePreset.id === 'panel' ||
+      activePreset.start === undefined ||
+      activePreset.end === undefined
+    ) {
       return months;
     }
     const agg: Record<string, number> = {};
@@ -389,31 +403,41 @@ export function SeasonalityChart({
   );
 
   const hasHistoricalBaseline = Object.keys(historicalShares).length > 0 && totalBar > 0;
+  const effectiveBarMode: BarMetricMode =
+    barMetricMode === 'deviation' && hasHistoricalBaseline ? 'deviation' : 'count';
 
   const barData = useMemo(() => {
-    const highlightSet = new Set(activePreset.highlightMonths ?? []);
     return MONTH_LABELS.map((label, idx) => {
       const key = String(idx + 1).padStart(2, '0');
       const value = activeBarMonths[key] ?? 0;
       const share = historicalShares[key] ?? 0;
       const baseline = hasHistoricalBaseline ? share * totalBar : null;
       const devPct =
-        baseline !== null && baseline > 0 ? ((value - baseline) / baseline) * 100 : null;
+        baseline !== null && baseline > 0 ? ((value - baseline) / baseline) * 100 : 0;
       return {
         key,
         month: label,
         value,
         baseline,
         devPct,
-        isHighlight: highlightSet.has(key),
       };
     });
-  }, [activeBarMonths, activePreset.highlightMonths, historicalShares, hasHistoricalBaseline, totalBar]);
+  }, [activeBarMonths, historicalShares, hasHistoricalBaseline, totalBar]);
+
+  const highlightRanges = useMemo(
+    () => getHighlightRanges(activePreset.highlightMonths),
+    [activePreset.highlightMonths],
+  );
 
   const peakBar = useMemo(() => {
     if (totalBar <= 0) return null;
     return barData.reduce((best, cur) => (cur.value > best.value ? cur : best), barData[0]);
   }, [barData, totalBar]);
+
+  const peakDev = useMemo(() => {
+    if (barData.length === 0) return null;
+    return barData.reduce((best, cur) => (cur.devPct > best.devPct ? cur : best), barData[0]);
+  }, [barData]);
 
   const activePeriodLabel =
     activePreset.id === 'panel' ? periodLabel : activePreset.label;
@@ -473,6 +497,7 @@ export function SeasonalityChart({
           : 'bg-[#fafafa] border border-[#e5e5e5] rounded-md p-4 sm:p-5'
       }
     >
+      {/* Cabeçalho unificado para as 3 visões */}
       <div
         className={
           fillHeight
@@ -480,27 +505,36 @@ export function SeasonalityChart({
             : 'flex flex-wrap items-center justify-between gap-3 mb-3.5'
         }
       >
-        <div>
+        <div className="min-w-0">
           <h2 className="font-display text-base font-semibold text-neutral-900">
-            {viewMode === 'daily'
-              ? 'Sazonalidade (Padrão Diário e Datas Recorrentes)'
-              : 'Sazonalidade (Mês da Ocorrência)'}
+            Sazonalidade
           </h2>
-          <p className="text-xs text-neutral-500 mt-0.5">
+          <p className="text-xs text-neutral-500 mt-0.5 truncate">
             {viewMode === 'daily' ? (
               <>
-                {dailyScopeLabel} · {dailyPayload?.meta[dailyPeriod]?.label || '1996–2025'}
-                {isMunicipalScope && ' (agregado estadual)'}
+                {dailyScopeLabel} · Padrão diário e datas recorrentes (
+                {dailyPayload?.meta[dailyPeriod]?.label || '1996–2025'})
+                {isMunicipalScope && ' · agregado estadual'}
               </>
             ) : (
               <>
                 {scopeTitle} ·{' '}
                 {viewMode === 'bar' ? activePeriodLabel : 'Série anual × mês (todos os registros)'}
-                {viewMode === 'bar' && peakBar && (
+                {viewMode === 'bar' && effectiveBarMode === 'count' && peakBar && (
                   <>
                     {' · '}
                     <span className="text-neutral-700 font-medium">
                       Pico: {peakBar.month} ({formatNumberBR((peakBar.value / totalBar) * 100, 1)}%)
+                    </span>
+                  </>
+                )}
+                {viewMode === 'bar' && effectiveBarMode === 'deviation' && peakDev && (
+                  <>
+                    {' · '}
+                    <span className="text-neutral-700 font-medium">
+                      Maior alta vs. padrão: {peakDev.month} (
+                      {peakDev.devPct >= 0 ? '+' : ''}
+                      {formatNumberBR(peakDev.devPct, 1)}%)
                     </span>
                   </>
                 )}
@@ -509,7 +543,7 @@ export function SeasonalityChart({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <div
             className="inline-flex items-center bg-[#f0f0f0] p-0.5 rounded border border-[#e0e0e0]"
             role="group"
@@ -550,56 +584,25 @@ export function SeasonalityChart({
             </button>
           </div>
 
-          {viewMode === 'daily' ? (
-            <div
-              className="inline-flex items-center bg-[#f0f0f0] p-0.5 rounded border border-[#e0e0e0]"
-              role="group"
-              aria-label="Período do padrão diário"
+          {viewMode !== 'daily' && hasMonthlyData && (
+            <button
+              type="button"
+              onClick={() =>
+                exportSeasonalityPng({
+                  mode: viewMode,
+                  title: scopeTitle,
+                  periodLabel: viewMode === 'bar' ? activePeriodLabel : 'Série histórica ano × mês',
+                  months: activeBarMonths,
+                  heatmapRows: visibleHeatRows,
+                  filtersSummary,
+                })
+              }
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium text-neutral-700 hover:text-[#6b1024] bg-white border border-[#dcdcdc] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              title="Baixar gráfico de sazonalidade em PNG"
             >
-              <button
-                type="button"
-                onClick={() => setDailyPeriod('1996_2025')}
-                className={`px-2 py-1 text-[11px] font-medium rounded-[3px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  dailyPeriod === '1996_2025'
-                    ? 'bg-[#6b1024] text-white'
-                    : 'text-neutral-700 hover:text-neutral-900'
-                }`}
-              >
-                1996–2025
-              </button>
-              <button
-                type="button"
-                onClick={() => setDailyPeriod('2016_2025')}
-                className={`px-2 py-1 text-[11px] font-medium rounded-[3px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                  dailyPeriod === '2016_2025'
-                    ? 'bg-[#6b1024] text-white'
-                    : 'text-neutral-700 hover:text-neutral-900'
-                }`}
-              >
-                2016–2025
-              </button>
-            </div>
-          ) : (
-            hasMonthlyData && (
-              <button
-                type="button"
-                onClick={() =>
-                  exportSeasonalityPng({
-                    mode: viewMode,
-                    title: scopeTitle,
-                    periodLabel: viewMode === 'bar' ? activePeriodLabel : 'Série histórica ano × mês',
-                    months: activeBarMonths,
-                    heatmapRows: visibleHeatRows,
-                    filtersSummary,
-                  })
-                }
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium text-neutral-700 hover:text-[#6b1024] bg-white border border-[#dcdcdc] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                title="Baixar gráfico de sazonalidade em PNG"
-              >
-                <Download className="w-3.5 h-3.5" />
-                <span>Baixar PNG</span>
-              </button>
-            )
+              <Download className="w-3.5 h-3.5" />
+              <span>Baixar PNG</span>
+            </button>
           )}
         </div>
       </div>
@@ -615,145 +618,189 @@ export function SeasonalityChart({
             não encontrado.
           </div>
         ) : (
-          <div className="flex-1 min-h-0 overflow-y-auto grid grid-cols-1 xl:grid-cols-2 gap-3">
-            {/* Left Card: Dia da Semana */}
-            <div className="bg-white border border-[#e5e5e5] rounded-md p-3.5 flex flex-col min-h-[280px]">
-              <div className="flex items-baseline justify-between gap-2 mb-2">
-                <h3 className="font-display text-[13px] font-semibold text-neutral-900">
-                  Distribuição por Dia da Semana
-                </h3>
-                {peakDow && (
-                  <span className="text-[11px] text-neutral-600">
-                    Pico: <strong className="text-[#4a0616]">{peakDow.day}</strong> (
-                    {peakDow.devPct >= 0 ? '+' : ''}
-                    {formatNumberBR(peakDow.devPct, 1)}%)
-                  </span>
-                )}
+          <div
+            className={
+              fillHeight
+                ? 'flex-1 min-h-[280px] flex flex-col bg-white border border-[#e5e5e5] rounded-md p-3 sm:p-4'
+                : 'bg-white border border-[#e5e5e5] rounded p-3 sm:p-4'
+            }
+          >
+            {/* Barra interna alinhada ao mesmo padrão das Barras mensais */}
+            <div className="mb-3 pb-2.5 border-b border-[#f0f0f0] flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-[11px] font-medium text-neutral-600">Período:</span>
+                <div
+                  className="inline-flex items-center bg-[#f2f2f2] p-0.5 rounded border border-[#e2e2e2]"
+                  role="group"
+                  aria-label="Período do padrão diário"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setDailyPeriod('1996_2025')}
+                    className={`px-2 py-0.5 text-[11px] font-medium rounded-[3px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      dailyPeriod === '1996_2025'
+                        ? 'bg-[#6b1024] text-white'
+                        : 'text-neutral-700 hover:text-neutral-900'
+                    }`}
+                  >
+                    1996–2025
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDailyPeriod('2016_2025')}
+                    className={`px-2 py-0.5 text-[11px] font-medium rounded-[3px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      dailyPeriod === '2016_2025'
+                        ? 'bg-[#6b1024] text-white'
+                        : 'text-neutral-700 hover:text-neutral-900'
+                    }`}
+                  >
+                    2016–2025
+                  </button>
+                </div>
               </div>
 
-              <div className="flex-1 min-h-[190px] w-full">
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={dowChartData} margin={{ top: 10, right: 8, left: -12, bottom: 0 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#ececec" />
-                    <XAxis
-                      dataKey="day"
-                      tick={{ fontSize: 11, fill: '#525252' }}
-                      axisLine={{ stroke: '#e0e0e0' }}
-                      tickLine={false}
-                    />
-                    <YAxis
-                      tick={{ fontSize: 11, fill: '#737373' }}
-                      axisLine={false}
-                      tickLine={false}
-                    />
-                    <ReferenceLine
-                      y={dailyScopeData.total / 7}
-                      stroke="#a3a3a3"
-                      strokeDasharray="3 3"
-                    />
-                    <Tooltip
-                      formatter={(val: unknown, _name: unknown, item: { payload?: { devPct?: number } }) => {
-                        const n = Number(val);
-                        const dev = item?.payload?.devPct ?? 0;
-                        const sign = dev >= 0 ? '+' : '';
-                        return [
-                          `${formatNumberBR(n, 0)} (${sign}${formatNumberBR(dev, 1)}% vs. média)`,
-                          'Óbitos',
-                        ];
-                      }}
-                      contentStyle={{
-                        fontSize: '12px',
-                        borderRadius: '4px',
-                        border: '1px solid #e5e5e5',
-                      }}
-                    />
-                    <Bar dataKey="value" radius={[2, 2, 0, 0]}>
-                      {dowChartData.map((entry, idx) => (
-                        <Cell
-                          key={`dow-${idx}`}
-                          fill={
-                            peakDow && entry.day === peakDow.day
-                              ? '#3d0613'
-                              : entry.devPct > 0
-                                ? '#8c263c'
-                                : '#c799a3'
-                          }
-                        />
-                      ))}
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-
-              <div className="mt-2 pt-2 border-t border-[#f0f0f0] flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500">
-                <span>Linha tracejada = média semanal.</span>
-                <span className="font-mono-num text-neutral-700">
-                  Total: {formatNumberBR(dailyScopeData.total, 0)} · Média/dia:{' '}
-                  {formatNumberBR(dailyScopeData.meanDaily, 2)}
-                </span>
-              </div>
+              <span className="font-mono-num text-[11px] text-neutral-600">
+                Total: <strong className="text-neutral-900">{formatNumberBR(dailyScopeData.total, 0)}</strong> · Média/dia:{' '}
+                <strong className="text-neutral-900">{formatNumberBR(dailyScopeData.meanDaily, 2)}</strong>
+              </span>
             </div>
 
-            {/* Right Card: Top Datas Recorrentes */}
-            <div className="bg-white border border-[#e5e5e5] rounded-md p-3.5 flex flex-col min-h-[280px]">
-              <div className="flex items-baseline justify-between gap-2 mb-2">
-                <h3 className="font-display text-[13px] font-semibold text-neutral-900">
-                  Datas com Maior Incidência Média
-                </h3>
-                <span className="text-[11px] text-neutral-500">Desvio vs. média diária</span>
+            <div className="flex-1 min-h-0 overflow-y-auto grid grid-cols-1 xl:grid-cols-2 gap-4 xl:gap-0 xl:divide-x xl:divide-[#f0f0f0]">
+              {/* Coluna Esquerda: Dia da Semana */}
+              <div className="flex flex-col min-h-[240px] xl:pr-5">
+                <div className="flex items-baseline justify-between gap-2 mb-2">
+                  <h3 className="font-display text-[13px] font-semibold text-neutral-900">
+                    Distribuição por Dia da Semana
+                  </h3>
+                  {peakDow && (
+                    <span className="text-[11px] text-neutral-600">
+                      Pico: <strong className="text-[#4a0616]">{peakDow.day}</strong> (
+                      {peakDow.devPct >= 0 ? '+' : ''}
+                      {formatNumberBR(peakDow.devPct, 1)}%)
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex-1 min-h-[190px] w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={dowChartData} margin={{ top: 10, right: 8, left: -12, bottom: 0 }}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#ececec" />
+                      <XAxis
+                        dataKey="day"
+                        tick={{ fontSize: 11, fill: '#525252' }}
+                        axisLine={{ stroke: '#e0e0e0' }}
+                        tickLine={false}
+                      />
+                      <YAxis
+                        tick={{ fontSize: 11, fill: '#737373' }}
+                        axisLine={false}
+                        tickLine={false}
+                      />
+                      <ReferenceLine
+                        y={dailyScopeData.total / 7}
+                        stroke="#a3a3a3"
+                        strokeDasharray="3 3"
+                      />
+                      <Tooltip
+                        formatter={(val: unknown, _name: unknown, item: { payload?: { devPct?: number } }) => {
+                          const n = Number(val);
+                          const dev = item?.payload?.devPct ?? 0;
+                          const sign = dev >= 0 ? '+' : '';
+                          return [
+                            `${formatNumberBR(n, 0)} (${sign}${formatNumberBR(dev, 1)}% vs. média)`,
+                            'Óbitos',
+                          ];
+                        }}
+                        contentStyle={{
+                          fontSize: '12px',
+                          borderRadius: '4px',
+                          border: '1px solid #e5e5e5',
+                        }}
+                      />
+                      <Bar dataKey="value" radius={[2, 2, 0, 0]}>
+                        {dowChartData.map((entry, idx) => (
+                          <Cell
+                            key={`dow-${idx}`}
+                            fill={
+                              peakDow && entry.day === peakDow.day
+                                ? '#3d0613'
+                                : entry.devPct > 0
+                                  ? '#8c263c'
+                                  : '#c799a3'
+                            }
+                          />
+                        ))}
+                      </Bar>
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+
+                <div className="mt-2 pt-2 border-t border-[#f0f0f0] text-[11px] text-neutral-500">
+                  Linha tracejada = média semanal do período selecionado.
+                </div>
               </div>
 
-              <div className="space-y-1.5 flex-1">
-                {dailyScopeData.topHigh.map((item, idx) => {
-                  const holiday = FIXED_HOLIDAYS[item.md];
-                  const maxDev = Math.max(1, dailyScopeData.topHigh[0]?.devPct || 1);
-                  const barWidth = Math.max(8, Math.min(100, (item.devPct / maxDev) * 100));
-                  return (
-                    <div key={item.md} className="flex items-center gap-2 text-xs">
-                      <span className="font-mono-num text-[11px] text-neutral-400 w-4 text-right shrink-0">
-                        {idx + 1}.
-                      </span>
-                      <span className="font-mono-num font-semibold text-neutral-900 w-11 shrink-0">
-                        {formatMonthDayBR(item.md)}
-                      </span>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-1 mb-0.5">
-                          <span className="text-[11px] text-neutral-600 truncate">
-                            {holiday ? (
-                              <span className="inline-block px-1.5 py-0.2 bg-[#faf4f5] text-[#6b1024] border border-[#e5c6cd] rounded text-[10px] font-medium">
-                                {holiday}
-                              </span>
-                            ) : (
-                              <span>{formatNumberBR(item.avg, 1)} / ano</span>
-                            )}
-                          </span>
-                          <span className="font-mono-num text-[11px] font-semibold text-[#6b1024] shrink-0">
-                            +{formatNumberBR(item.devPct, 1)}%
-                          </span>
-                        </div>
-                        <div className="h-1.5 w-full bg-[#f3f0f1] rounded-full overflow-hidden">
-                          <div
-                            className="h-full bg-[#8c263c] rounded-full"
-                            style={{ width: `${barWidth}%` }}
-                          />
+              {/* Coluna Direita: Top Datas Recorrentes */}
+              <div className="flex flex-col min-h-[240px] xl:pl-5">
+                <div className="flex items-baseline justify-between gap-2 mb-2">
+                  <h3 className="font-display text-[13px] font-semibold text-neutral-900">
+                    Datas com Maior Incidência Média
+                  </h3>
+                  <span className="text-[11px] text-neutral-500">Desvio vs. média diária</span>
+                </div>
+
+                <div className="space-y-1.5 flex-1">
+                  {dailyScopeData.topHigh.map((item, idx) => {
+                    const holiday = FIXED_HOLIDAYS[item.md];
+                    const maxDev = Math.max(1, dailyScopeData.topHigh[0]?.devPct || 1);
+                    const barWidth = Math.max(8, Math.min(100, (item.devPct / maxDev) * 100));
+                    return (
+                      <div key={item.md} className="flex items-center gap-2 text-xs">
+                        <span className="font-mono-num text-[11px] text-neutral-400 w-4 text-right shrink-0">
+                          {idx + 1}.
+                        </span>
+                        <span className="font-mono-num font-semibold text-neutral-900 w-11 shrink-0">
+                          {formatMonthDayBR(item.md)}
+                        </span>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-1 mb-0.5">
+                            <span className="text-[11px] text-neutral-600 truncate">
+                              {holiday ? (
+                                <span className="inline-block px-1.5 py-0.2 bg-[#faf4f5] text-[#6b1024] border border-[#e5c6cd] rounded text-[10px] font-medium">
+                                  {holiday}
+                                </span>
+                              ) : (
+                                <span>{formatNumberBR(item.avg, 1)} / ano</span>
+                              )}
+                            </span>
+                            <span className="font-mono-num text-[11px] font-semibold text-[#6b1024] shrink-0">
+                              +{formatNumberBR(item.devPct, 1)}%
+                            </span>
+                          </div>
+                          <div className="h-1.5 w-full bg-[#f3f0f1] rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-[#8c263c] rounded-full"
+                              style={{ width: `${barWidth}%` }}
+                            />
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  );
-                })}
-              </div>
-
-              {dailyScopeData.topLow.length > 0 && (
-                <div className="mt-3 pt-2 border-t border-[#f0f0f0] text-[11px] text-neutral-500">
-                  <span className="font-medium text-neutral-700">Menores médias: </span>
-                  {dailyScopeData.topLow.map((item, i) => (
-                    <span key={item.md} className="font-mono-num">
-                      {i > 0 && ' · '}
-                      {formatMonthDayBR(item.md)} ({formatNumberBR(item.devPct, 1)}%)
-                    </span>
-                  ))}
+                    );
+                  })}
                 </div>
-              )}
+
+                {dailyScopeData.topLow.length > 0 && (
+                  <div className="mt-2 pt-2 border-t border-[#f0f0f0] text-[11px] text-neutral-500">
+                    <span className="font-medium text-neutral-700">Menores médias: </span>
+                    {dailyScopeData.topLow.map((item, i) => (
+                      <span key={item.md} className="font-mono-num">
+                        {i > 0 && ' · '}
+                        {formatMonthDayBR(item.md)} ({formatNumberBR(item.devPct, 1)}%)
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         )
@@ -778,75 +825,104 @@ export function SeasonalityChart({
               : 'bg-white border border-[#e5e5e5] rounded p-3'
           }
         >
-          {/* Seletores de Períodos e Momentos */}
+          {/* Barra compacta de recorte + métrica */}
           {heatmapRows.length > 0 && (
-            <div className="mb-3 pb-2.5 border-b border-[#f0f0f0] space-y-1.5 shrink-0">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-[10.5px] font-semibold uppercase tracking-wide text-neutral-500 mr-1">
-                  Períodos:
-                </span>
-                {periodPresets.map((preset) => {
-                  const isActive = preset.id === activePreset.id;
-                  return (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => setSelectedPresetId(preset.id)}
-                      title={preset.description}
-                      className={`px-2 py-0.5 text-[11px] rounded border transition-colors cursor-pointer ${
-                        isActive
-                          ? 'bg-[#6b1024] text-white border-[#6b1024] font-medium'
-                          : 'bg-[#fafafa] text-neutral-700 border-[#e0e0e0] hover:border-[#8c263c] hover:text-[#6b1024]'
-                      }`}
-                    >
-                      {preset.shortLabel}
-                    </button>
-                  );
-                })}
-              </div>
-
+            <div className="mb-2.5 pb-2.5 border-b border-[#f0f0f0] space-y-1.5 shrink-0">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10.5px] font-semibold uppercase tracking-wide text-neutral-500 mr-1">
-                    Momentos:
-                  </span>
-                  {momentPresets.map((preset) => {
-                    const isActive = preset.id === activePreset.id;
-                    return (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => setSelectedPresetId(preset.id)}
-                        title={preset.description}
-                        className={`px-2 py-0.5 text-[11px] rounded border transition-colors cursor-pointer ${
-                          isActive
-                            ? 'bg-[#92400e] text-white border-[#92400e] font-medium'
-                            : 'bg-[#fffbeb] text-[#92400e] border-[#fde68a] hover:border-[#d97706]'
-                        }`}
-                      >
-                        {preset.shortLabel}
-                      </button>
-                    );
-                  })}
+                <div className="flex flex-wrap items-center gap-2 min-w-0">
+                  <label
+                    htmlFor="seasonality-preset-select"
+                    className="text-[11px] font-medium text-neutral-600 whitespace-nowrap"
+                  >
+                    Recorte:
+                  </label>
+                  <select
+                    id="seasonality-preset-select"
+                    value={selectedPresetId}
+                    onChange={(e) => setSelectedPresetId(e.target.value as SeasonalityPresetId)}
+                    className="text-[11.5px] font-medium text-neutral-800 bg-[#fafafa] border border-[#dcdcdc] rounded px-2.5 py-1 focus:outline-none focus:ring-2 focus:ring-[#6b1024] cursor-pointer max-w-[300px]"
+                  >
+                    <optgroup label="Períodos">
+                      {periodPresets.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="Momentos históricos">
+                      {momentPresets.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.label}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </select>
+
+                  {activePreset.id !== 'panel' && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPresetId('panel')}
+                      className="inline-flex items-center gap-1 px-2 py-1 text-[10.5px] font-medium text-[#6b1024] bg-[#faf4f5] hover:bg-[#f3e5e8] border border-[#e5c6cd] rounded transition-colors cursor-pointer"
+                      title="Voltar ao ano selecionado na barra superior"
+                    >
+                      <RotateCcw className="w-3 h-3" />
+                      <span>Usar ano do painel</span>
+                    </button>
+                  )}
                 </div>
 
-                {hasHistoricalBaseline && (
-                  <label className="inline-flex items-center gap-1.5 text-[11px] text-neutral-600 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={showHistoricalRef}
-                      onChange={(e) => setShowHistoricalRef(e.target.checked)}
-                      className="accent-[#6b1024] rounded cursor-pointer"
-                    />
-                    <span>Linha ref. 1996–2025</span>
-                  </label>
-                )}
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {hasHistoricalBaseline && (
+                    <div
+                      className="inline-flex items-center bg-[#f2f2f2] p-0.5 rounded border border-[#e2e2e2]"
+                      role="group"
+                      aria-label="Métrica do gráfico mensal"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setBarMetricMode('count')}
+                        className={`px-2 py-0.5 text-[11px] font-medium rounded-[3px] transition-colors cursor-pointer ${
+                          effectiveBarMode === 'count'
+                            ? 'bg-[#6b1024] text-white'
+                            : 'text-neutral-700 hover:text-neutral-900'
+                        }`}
+                      >
+                        Registros
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBarMetricMode('deviation')}
+                        className={`px-2 py-0.5 text-[11px] font-medium rounded-[3px] transition-colors cursor-pointer ${
+                          effectiveBarMode === 'deviation'
+                            ? 'bg-[#6b1024] text-white'
+                            : 'text-neutral-700 hover:text-neutral-900'
+                        }`}
+                      >
+                        Desvio %
+                      </button>
+                    </div>
+                  )}
+
+                  {effectiveBarMode === 'count' && hasHistoricalBaseline && (
+                    <label className="inline-flex items-center gap-1.5 text-[11px] text-neutral-600 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={showHistoricalRef}
+                        onChange={(e) => setShowHistoricalRef(e.target.checked)}
+                        className="accent-[#6b1024] rounded cursor-pointer"
+                      />
+                      <span>Ref. 1996–2025</span>
+                    </label>
+                  )}
+                </div>
               </div>
 
               {activePreset.id !== 'panel' && (
                 <p className="text-[11px] text-neutral-500 leading-snug">
-                  <strong className="text-neutral-700">{activePreset.label}:</strong>{' '}
-                  {activePreset.description}
+                  {activePreset.description}{' '}
+                  <span className="text-neutral-400">
+                    (recorte independente do ano selecionado no slider)
+                  </span>
                 </p>
               )}
             </div>
@@ -854,9 +930,9 @@ export function SeasonalityChart({
 
           {totalBar > 0 ? (
             <>
-              <div className={fillHeight ? 'flex-1 min-h-[180px] w-full' : 'h-[205px] w-full'}>
+              <div className={fillHeight ? 'flex-1 min-h-[200px] w-full' : 'h-[225px] w-full'}>
                 <ResponsiveContainer width="100%" height="100%">
-                  <ComposedChart data={barData} margin={{ top: 8, right: 8, left: -14, bottom: 0 }}>
+                  <ComposedChart data={barData} margin={{ top: 10, right: 10, left: -12, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#ececec" />
                     <XAxis
                       dataKey="month"
@@ -868,21 +944,49 @@ export function SeasonalityChart({
                       tick={{ fontSize: 11, fill: '#737373' }}
                       axisLine={false}
                       tickLine={false}
+                      tickFormatter={(v: number) =>
+                        effectiveBarMode === 'deviation'
+                          ? `${v > 0 ? '+' : ''}${formatNumberBR(v, 0)}%`
+                          : formatNumberBR(v, 0)
+                      }
                     />
+                    {highlightRanges.map((r, idx) => (
+                      <ReferenceArea
+                        key={`hl-${idx}`}
+                        x1={r.x1}
+                        x2={r.x2}
+                        fill="#6b1024"
+                        fillOpacity={0.07}
+                        stroke="#6b1024"
+                        strokeOpacity={0.22}
+                        strokeDasharray="2 2"
+                      />
+                    ))}
+                    {effectiveBarMode === 'deviation' && (
+                      <ReferenceLine y={0} stroke="#525252" strokeWidth={1.25} />
+                    )}
                     <Tooltip
                       formatter={(
                         val: unknown,
                         name: unknown,
-                        item: { payload?: { devPct?: number | null } },
+                        item: { payload?: { value?: number; devPct?: number } },
                       ) => {
                         const n = Number(val);
                         if (name === 'baseline') {
                           return [formatNumberBR(n, 0), 'Esperado (padrão 1996–2025)'];
                         }
+                        if (effectiveBarMode === 'deviation') {
+                          const raw = item?.payload?.value ?? 0;
+                          const pctYear = totalBar > 0 ? (raw / totalBar) * 100 : 0;
+                          return [
+                            `${n >= 0 ? '+' : ''}${formatNumberBR(n, 1)}% (${formatNumberBR(raw, 0)} reg. · ${formatNumberBR(pctYear, 1)}%)`,
+                            'Desvio vs. 1996–2025',
+                          ];
+                        }
                         const pct = totalBar > 0 ? (n / totalBar) * 100 : 0;
                         const dev = item?.payload?.devPct;
                         const devTxt =
-                          showHistoricalRef && dev !== null && dev !== undefined
+                          showHistoricalRef && dev !== undefined
                             ? ` · ${dev >= 0 ? '+' : ''}${formatNumberBR(dev, 1)}% vs. ref.`
                             : '';
                         return [
@@ -896,18 +1000,27 @@ export function SeasonalityChart({
                         border: '1px solid #e5e5e5',
                       }}
                     />
-                    <Bar dataKey="value" radius={[2, 2, 0, 0]}>
+                    <Bar
+                      dataKey={effectiveBarMode === 'deviation' ? 'devPct' : 'value'}
+                      radius={effectiveBarMode === 'deviation' ? [2, 2, 2, 2] : [2, 2, 0, 0]}
+                    >
                       {barData.map((entry, idx) => {
-                        let fill = '#8c263c';
-                        if (entry.isHighlight) {
-                          fill = peakBar && entry.month === peakBar.month ? '#92400e' : '#d97706';
-                        } else if (peakBar && entry.month === peakBar.month) {
-                          fill = '#3d0613';
+                        if (effectiveBarMode === 'deviation') {
+                          const isTop = peakDev && entry.month === peakDev.month && entry.devPct > 0;
+                          const fill = isTop
+                            ? '#3d0613'
+                            : entry.devPct >= 0
+                              ? '#8c263c'
+                              : '#c7b0b5';
+                          return <Cell key={`bar-${idx}`} fill={fill} />;
                         }
-                        return <Cell key={`bar-${idx}`} fill={fill} />;
+                        const isPeak = peakBar && entry.month === peakBar.month;
+                        return (
+                          <Cell key={`bar-${idx}`} fill={isPeak ? '#3d0613' : '#8c263c'} />
+                        );
                       })}
                     </Bar>
-                    {showHistoricalRef && hasHistoricalBaseline && (
+                    {effectiveBarMode === 'count' && showHistoricalRef && hasHistoricalBaseline && (
                       <Line
                         type="monotone"
                         dataKey="baseline"
@@ -924,12 +1037,12 @@ export function SeasonalityChart({
               </div>
               <div className="mt-2 pt-2 border-t border-[#f0f0f0] flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-500">
                 <span>
-                  Barra escura = pico do recorte
-                  {activePreset.highlightMonths ? ' · Âmbar = meses do evento' : ''}
-                  {showHistoricalRef && hasHistoricalBaseline
-                    ? ' · Linha tracejada = padrão histórico 1996–2025'
-                    : ''}
-                  .
+                  {effectiveBarMode === 'deviation'
+                    ? 'Desvio percentual em relação ao padrão mensal de 1996–2025 (0% = esperado)'
+                    : showHistoricalRef && hasHistoricalBaseline
+                      ? 'Barra escura = pico · Linha tracejada = padrão histórico 1996–2025'
+                      : 'Barra escura = mês de maior ocorrência no recorte'}
+                  {highlightRanges.length > 0 ? ' · Faixa sombreada = meses do evento' : ''}.
                 </span>
                 <span className="font-mono-num text-neutral-700">
                   Total mensal somado: {formatNumberBR(totalBar, 0)}
