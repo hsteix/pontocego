@@ -692,71 +692,6 @@ function DashboardApp() {
     () => formatFiltersSummary(filters, getPopSizeLabel(popSize)),
     [filters, popSize],
   );
-  const analysisSnapshot = useMemo<AnalysisSnapshot>(() => {
-    const territoryLevel: AnalysisSnapshot['territoryLevel'] =
-      level === 'BR'
-        ? selectedUfOnBr
-          ? 'UF'
-          : 'Brasil'
-        : focusedMunCode
-          ? 'Município'
-          : 'UF';
-
-    const refParts: string[] = [];
-    if (benchmarkUf) {
-      refParts.push(`Média ${benchmarkUf.label}: ${benchmarkUf.rate.toFixed(2)}/100 mil`);
-    }
-    if (benchmarkBr) {
-      refParts.push(`Média ${benchmarkBr.label}: ${benchmarkBr.rate.toFixed(2)}/100 mil`);
-    }
-
-    const topHighlights: string[] = [];
-    const dimLabels: Record<string, string> = {
-      sexo: 'Sexo',
-      faixa_etaria: 'Faixa etária',
-      raca_cor: 'Raça/cor',
-      escolaridade: 'Escolaridade',
-      local_ocorrencia: 'Local',
-    };
-    for (const [dim, counts] of Object.entries(dimensionAvailability.optionCounts)) {
-      if (!counts) continue;
-      const entries = Object.entries(counts)
-        .filter(([k, v]) => v > 0 && !/ignorad|nao informado|não informado/i.test(k))
-        .sort((a, b) => b[1] - a[1]);
-      const totalValid = entries.reduce((acc, [, v]) => acc + v, 0);
-      if (entries.length > 0 && totalValid > 0) {
-        const [topCat, topVal] = entries[0];
-        const pct = ((topVal / totalValid) * 100).toFixed(1);
-        topHighlights.push(`${dimLabels[dim] || dim}: ${topCat} (${pct}%)`);
-      }
-    }
-
-    return {
-      territoryName: scopeTitle,
-      territoryLevel,
-      periodLabel,
-      metricLabel: metricMode === 'rate' ? 'Taxa por 100 mil hab.' : 'Óbitos absolutos',
-      activeFilters: activeFilterCount > 0 ? [filtersSummary] : [],
-      totalDeaths: activeScopeSummary.totalCount,
-      ratePer100k: activeScopeSummary.rate,
-      population: activeScopeSummary.population,
-      referenceRateLabel: refParts.length > 0 ? refParts.join(' · ') : undefined,
-      topHighlights: topHighlights.length > 0 ? topHighlights : undefined,
-    };
-  }, [
-    level,
-    selectedUfOnBr,
-    focusedMunCode,
-    scopeTitle,
-    periodLabel,
-    metricMode,
-    activeFilterCount,
-    filtersSummary,
-    activeScopeSummary,
-    benchmarkUf,
-    benchmarkBr,
-    dimensionAvailability.optionCounts,
-  ]);
 
   const shareUrl = useMemo(() => {
     if (typeof window === 'undefined') return '';
@@ -836,6 +771,72 @@ function DashboardApp() {
   const activeFilterCount =
     getActiveFilters(filters).reduce((acc, f) => acc + f.values.length, 0) +
     (level === 'UF' ? popSize.length : 0);
+
+     const analysisSnapshot = useMemo<AnalysisSnapshot>(() => {
+    const territoryLevel: AnalysisSnapshot['territoryLevel'] =
+      level === 'BR'
+        ? selectedUfOnBr
+          ? 'UF'
+          : 'Brasil'
+        : focusedMunCode
+          ? 'Município'
+          : 'UF';
+
+    const refParts: string[] = [];
+    if (benchmarkUf) {
+      refParts.push(`Média ${benchmarkUf.label}: ${benchmarkUf.rate.toFixed(2)}/100 mil`);
+    }
+    if (benchmarkBr) {
+      refParts.push(`Média ${benchmarkBr.label}: ${benchmarkBr.rate.toFixed(2)}/100 mil`);
+    }
+
+    const topHighlights: string[] = [];
+    const dimLabels: Record<string, string> = {
+      sexo: 'Sexo',
+      faixa_etaria: 'Faixa etária',
+      raca_cor: 'Raça/cor',
+      escolaridade: 'Escolaridade',
+      local_ocorrencia: 'Local',
+    };
+    for (const [dim, counts] of Object.entries(dimensionAvailability.optionCounts)) {
+      if (!counts) continue;
+      const entries = Object.entries(counts)
+        .filter(([k, v]) => v > 0 && !/ignorad|nao informado|não informado/i.test(k))
+        .sort((a, b) => b[1] - a[1]);
+      const totalValid = entries.reduce((acc, [, v]) => acc + v, 0);
+      if (entries.length > 0 && totalValid > 0) {
+        const [topCat, topVal] = entries[0];
+        const pct = ((topVal / totalValid) * 100).toFixed(1);
+        topHighlights.push(`${dimLabels[dim] || dim}: ${topCat} (${pct}%)`);
+      }
+    }
+
+    return {
+      territoryName: scopeTitle,
+      territoryLevel,
+      periodLabel,
+      metricLabel: metricMode === 'rate' ? 'Taxa por 100 mil hab.' : 'Óbitos absolutos',
+      activeFilters: activeFilterCount > 0 ? [filtersSummary] : [],
+      totalDeaths: activeScopeSummary.totalCount,
+      ratePer100k: activeScopeSummary.rate,
+      population: activeScopeSummary.population,
+      referenceRateLabel: refParts.length > 0 ? refParts.join(' · ') : undefined,
+      topHighlights: topHighlights.length > 0 ? topHighlights : undefined,
+    };
+  }, [
+    level,
+    selectedUfOnBr,
+    focusedMunCode,
+    scopeTitle,
+    periodLabel,
+    metricMode,
+    activeFilterCount,
+    filtersSummary,
+    activeScopeSummary,
+    benchmarkUf,
+    benchmarkBr,
+    dimensionAvailability.optionCounts,
+  ]);
 
   const handleFilterChange = <K extends keyof FilterState>(key: K, value: FilterState[K]) => {
     setFilters((prev) => ({ ...prev, [key]: value }));
