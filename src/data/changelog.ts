@@ -16,7 +16,7 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
   {
     version: 'v1.2',
     date: '26/12/2026',
-    title: 'Sazonalidade reformulada e abas em largura total',
+    title: 'Sazonalidade reformulada, abas em largura total e Notas de Atualização',
     items: [
       {
         tag: 'novo',
@@ -27,46 +27,73 @@ export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
         text: '10 momentos históricos selecionáveis na Sazonalidade com faixa destacada no gráfico (crises econômicas, COVID-19, Mariana, Brumadinho, Enchentes RS).',
       },
       {
+        tag: 'novo',
+        text: 'Modais de Notas de Atualização e Sobre o Observatório no cabeçalho.',
+      },
+      {
         tag: 'melhoria',
         text: 'Abas Perfil, Sazonalidade, Comparador e Metodologia agora abrem em largura total, mantendo as barras laterais apenas no Mapa e no Top 10.',
       },
       {
         tag: 'melhoria',
-        text: 'Visual do Padrão diário unificado no mesmo card e cabeçalho das demais visões de Sazonalidade.',
+        text: 'Visual do Padrão diário unificado no mesmo card das demais visões de Sazonalidade e limpeza de código e dependências legadas.',
       },
     ],
   },
   {
     version: 'v1.1',
     date: '23/12/2026',
-    title: 'Índice de Ponto Cego (Romero & Cunha) e base 1996–2025',
+    title: 'Índice de Ponto Cego (Romero & Cunha) e série completa 1996–2025',
     items: [
       {
         tag: 'dados',
-        text: 'Inclusão de Escolaridade, Faixa Etária, Óbitos com Lacuna e Intenção Indeterminada (CID-10 Y10–Y34) na série 1996–2025.',
+        text: 'Inclusão dos dados de 2025, Escolaridade, Faixa Etária, Óbitos com Lacuna e Intenção Indeterminada (CID-10 Y10–Y34) na série 1996–2025.',
       },
       {
         tag: 'novo',
-        text: 'Aba Perfil Demográfico com alternância entre total geral e apenas registros preenchidos.',
+        text: 'Cálculo do Índice de Ponto Cego para auditar a completude dos registros por localidade e período.',
       },
       {
         tag: 'novo',
-        text: 'Aba Padrão diário com distribuição por dia da semana e ranking de datas recorrentes.',
+        text: 'Aba Perfil Demográfico com alternância entre total geral e registros preenchidos, além da visão de Padrão diário.',
+      },
+      {
+        tag: 'melhoria',
+        text: 'Navegação reorganizada em abas superiores, menu lateral em acordeão e carregamento estático otimizado por UF.',
       },
     ],
   },
   {
     version: 'v1.0',
     date: '12/2026',
-    title: 'Lançamento do Observatório Ponto Cego',
+    title: 'Reconstrução nacional: nasce o Observatório Ponto Cego',
     items: [
       {
         tag: 'novo',
-        text: 'Mapa coroplético interativo do Brasil com drill-down para estados e 5.570 municípios usando malhas oficiais do IBGE.',
+        text: 'Expansão do projeto para todo o Brasil: mapa coroplético interativo com drill-down para 27 UFs e 5.570 municípios usando malhas oficiais do IBGE.',
+      },
+      {
+        tag: 'dados',
+        text: 'Integração da série histórica do SIM/DATASUS (CID-10 X60–X84, via Base dos Dados/BigQuery) com a espinha populacional do IBGE.',
       },
       {
         tag: 'novo',
         text: 'Comparador de até 3 localidades, exportação em PNG/CSV, link compartilhável e gerador de citação (ABNT e BibTeX).',
+      },
+    ],
+  },
+  {
+    version: 'v0.1',
+    date: '2024',
+    title: 'Primeira versão: mapa interativo municipal do Rio de Janeiro',
+    items: [
+      {
+        tag: 'novo',
+        text: 'Lançamento inicial do projeto como mapa interativo estático voltado à visualização de dados municipais do estado do Rio de Janeiro.',
+      },
+      {
+        tag: 'dados',
+        text: 'Primeiros cruzamentos experimentais de bases públicas municipais e malhas cartográficas do IBGE.',
       },
     ],
   },
