@@ -7,6 +7,7 @@ import {
   FileSpreadsheet,
   Link2,
   Search,
+  Sparkles,
   X,
 } from 'lucide-react';
 import { ChoroplethMap } from './components/ChoroplethMap';
@@ -49,6 +50,7 @@ import {
   resolveMunicipalityCode7,
 } from './lib/ibge';
 import { buildDashboardQuery, parseDashboardUrl } from './lib/urlState';
+import type { AnalysisSnapshot } from './lib/analysisSnapshot';
 import {
   BreakdownDimensionKey,
   ComparatorItem,
@@ -72,6 +74,9 @@ const ChangelogModal = lazy(() =>
 );
 const AboutModal = lazy(() =>
   import('./components/AboutModal').then((m) => ({ default: m.AboutModal })),
+);
+const AnalysisModal = lazy(() =>
+  import('./components/AnalysisModal').then((m) => ({ default: m.AnalysisModal })),
 );
 const ComparatorSection = lazy(() =>
   import('./components/ComparatorSection').then((m) => ({ default: m.ComparatorSection })),
@@ -181,6 +186,7 @@ function DashboardApp() {
   const [citationOpen, setCitationOpen] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
+  const [analysisOpen, setAnalysisOpen] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const [exportingPng, setExportingPng] = useState(false);
   const [sidebarHighlight, setSidebarHighlight] = useState(false);
@@ -686,6 +692,71 @@ function DashboardApp() {
     () => formatFiltersSummary(filters, getPopSizeLabel(popSize)),
     [filters, popSize],
   );
+  const analysisSnapshot = useMemo<AnalysisSnapshot>(() => {
+    const territoryLevel: AnalysisSnapshot['territoryLevel'] =
+      level === 'BR'
+        ? selectedUfOnBr
+          ? 'UF'
+          : 'Brasil'
+        : focusedMunCode
+          ? 'Município'
+          : 'UF';
+
+    const refParts: string[] = [];
+    if (benchmarkUf) {
+      refParts.push(`Média ${benchmarkUf.label}: ${benchmarkUf.rate.toFixed(2)}/100 mil`);
+    }
+    if (benchmarkBr) {
+      refParts.push(`Média ${benchmarkBr.label}: ${benchmarkBr.rate.toFixed(2)}/100 mil`);
+    }
+
+    const topHighlights: string[] = [];
+    const dimLabels: Record<string, string> = {
+      sexo: 'Sexo',
+      faixa_etaria: 'Faixa etária',
+      raca_cor: 'Raça/cor',
+      escolaridade: 'Escolaridade',
+      local_ocorrencia: 'Local',
+    };
+    for (const [dim, counts] of Object.entries(dimensionAvailability.optionCounts)) {
+      if (!counts) continue;
+      const entries = Object.entries(counts)
+        .filter(([k, v]) => v > 0 && !/ignorad|nao informado|não informado/i.test(k))
+        .sort((a, b) => b[1] - a[1]);
+      const totalValid = entries.reduce((acc, [, v]) => acc + v, 0);
+      if (entries.length > 0 && totalValid > 0) {
+        const [topCat, topVal] = entries[0];
+        const pct = ((topVal / totalValid) * 100).toFixed(1);
+        topHighlights.push(`${dimLabels[dim] || dim}: ${topCat} (${pct}%)`);
+      }
+    }
+
+    return {
+      territoryName: scopeTitle,
+      territoryLevel,
+      periodLabel,
+      metricLabel: metricMode === 'rate' ? 'Taxa por 100 mil hab.' : 'Óbitos absolutos',
+      activeFilters: activeFilterCount > 0 ? [filtersSummary] : [],
+      totalDeaths: activeScopeSummary.totalCount,
+      ratePer100k: activeScopeSummary.rate,
+      population: activeScopeSummary.population,
+      referenceRateLabel: refParts.length > 0 ? refParts.join(' · ') : undefined,
+      topHighlights: topHighlights.length > 0 ? topHighlights : undefined,
+    };
+  }, [
+    level,
+    selectedUfOnBr,
+    focusedMunCode,
+    scopeTitle,
+    periodLabel,
+    metricMode,
+    activeFilterCount,
+    filtersSummary,
+    activeScopeSummary,
+    benchmarkUf,
+    benchmarkBr,
+    dimensionAvailability.optionCounts,
+  ]);
 
   const shareUrl = useMemo(() => {
     if (typeof window === 'undefined') return '';
@@ -1444,6 +1515,15 @@ return (
                     </button>
                     <button
                       type="button"
+                      onClick={() => setAnalysisOpen(true)}
+                      disabled={!hasAnyData}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-semibold text-white bg-[#6b1024] hover:bg-[#550d1d] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>Analisar recorte</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setCitationOpen(true)}
                       className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-[#6b1024] bg-[#faf4f5] border border-[#e5c6cd] hover:bg-[#f3e5e8] rounded transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
@@ -1636,6 +1716,16 @@ return (
           <AboutModal
             isOpen={aboutOpen}
             onClose={() => setAboutOpen(false)}
+          />
+        </Suspense>
+      )}
+      {/* Analysis Modal */}
+      {analysisOpen && (
+        <Suspense fallback={null}>
+          <AnalysisModal
+            isOpen={analysisOpen}
+            onClose={() => setAnalysisOpen(false)}
+            snapshot={analysisSnapshot}
           />
         </Suspense>
       )}
