@@ -10,9 +10,24 @@ export interface ChangelogEntry {
   }>;
 }
 
-export const APP_VERSION = 'v1.2';
+export const APP_VERSION = 'v1.3';
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: 'v1.3',
+    date: '26/12/2026',
+    title: 'Análise profunda do recorte com IA e trajetória de pesquisa',
+    items: [
+      {
+        tag: 'novo',
+        text: 'Botão "Analisar recorte" no rodapé do mapa para gerar leitura técnica e epidemiológica dos parâmetros selecionados (com fallback automático para copiar prompt estruturado).',
+      },
+      {
+        tag: 'melhoria',
+        text: 'Modal Sobre o Observatório atualizado com a trajetória acadêmica e a dissertação de mestrado em Global Politics (Malmö University).',
+      },
+    ],
+  },
   {
     version: 'v1.2',
     date: '26/12/2026',
