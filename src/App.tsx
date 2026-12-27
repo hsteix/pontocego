@@ -772,7 +772,7 @@ function DashboardApp() {
     getActiveFilters(filters).reduce((acc, f) => acc + f.values.length, 0) +
     (level === 'UF' ? popSize.length : 0);
 
-     const analysisSnapshot = useMemo<AnalysisSnapshot>(() => {
+ const analysisSnapshot = useMemo<AnalysisSnapshot>(() => {
     const territoryLevel: AnalysisSnapshot['territoryLevel'] =
       level === 'BR'
         ? selectedUfOnBr
@@ -790,25 +790,63 @@ function DashboardApp() {
       refParts.push(`Média ${benchmarkBr.label}: ${benchmarkBr.rate.toFixed(2)}/100 mil`);
     }
 
+    // Tendência recente (comparação de 5 anos na série histórica)
+    let trendLabel: string | undefined;
+    const endPoint = timeSeries.find((p) => p.year === selectedYear);
+    const idealBaseYear = selectedYear - 5;
+    const basePoint =
+      timeSeries.find((p) => p.year === idealBaseYear) ||
+      timeSeries.filter((p) => p.year < selectedYear).slice(-5)[0];
+
+    if (endPoint && basePoint && basePoint.year !== endPoint.year) {
+      const endVal = metricMode === 'rate' ? endPoint.rate : endPoint.count;
+      const baseVal = metricMode === 'rate' ? basePoint.rate : basePoint.count;
+      if (endVal !== null && baseVal !== null && baseVal > 0) {
+        const deltaPct = ((endVal - baseVal) / baseVal) * 100;
+        const sign = deltaPct > 0 ? '+' : '';
+        const unit = metricMode === 'rate' ? '/100 mil' : ' óbitos';
+        const decimals = metricMode === 'rate' ? 2 : 0;
+        trendLabel = `${sign}${deltaPct.toFixed(1)}% entre ${basePoint.year} e ${endPoint.year} (de ${baseVal.toFixed(decimals)} para ${endVal.toFixed(decimals)}${unit})`;
+      }
+    }
+
+    // Índice de Ponto Cego e Intenção Indeterminada (Y10–Y34)
+    const pc = activeScopeSummary.pontoCego;
+    const blindSpotPct =
+      pc.hasExactLacuna && pc.lacunaPct !== null ? pc.lacunaPct : pc.compositePct;
+    const undeterminedDeaths = pc.hasIntencaoIndet ? pc.intencaoIndeterminada : null;
+
     const topHighlights: string[] = [];
     const dimLabels: Record<string, string> = {
-      sexo: 'Sexo',
-      faixa_etaria: 'Faixa etária',
-      raca_cor: 'Raça/cor',
-      escolaridade: 'Escolaridade',
-      local_ocorrencia: 'Local',
+      genero: 'Gênero',
+      faixaEtaria: 'Faixa etária',
+      racial: 'Raça/cor',
+      estciv: 'Estado civil',
+      esc2010: 'Escolaridade',
+      lococor: 'Local',
     };
     for (const [dim, counts] of Object.entries(dimensionAvailability.optionCounts)) {
-      if (!counts) continue;
+      if (!counts || !dimLabels[dim]) continue;
       const entries = Object.entries(counts)
-        .filter(([k, v]) => v > 0 && !/ignorad|nao informado|não informado/i.test(k))
+        .filter(([k, v]) => v > 0 && !/ignorad|nulo|nao informado|não informado/i.test(k))
         .sort((a, b) => b[1] - a[1]);
       const totalValid = entries.reduce((acc, [, v]) => acc + v, 0);
       if (entries.length > 0 && totalValid > 0) {
         const [topCat, topVal] = entries[0];
         const pct = ((topVal / totalValid) * 100).toFixed(1);
-        topHighlights.push(`${dimLabels[dim] || dim}: ${topCat} (${pct}%)`);
+        topHighlights.push(`${dimLabels[dim]}: ${topCat} (${pct}%)`);
       }
+    }
+
+    if (pc.worstField) {
+      topHighlights.push(
+        `Maior lacuna de preenchimento: ${pc.worstField.label} (${pc.worstField.pct.toFixed(1)}% ausente)`,
+      );
+    }
+    if (pc.subnotificacaoPct !== null) {
+      topHighlights.push(
+        `Peso de Y10–Y34 sobre (X60–X84 + Y10–Y34): ${pc.subnotificacaoPct.toFixed(1)}%`,
+      );
     }
 
     return {
@@ -821,6 +859,9 @@ function DashboardApp() {
       ratePer100k: activeScopeSummary.rate,
       population: activeScopeSummary.population,
       referenceRateLabel: refParts.length > 0 ? refParts.join(' · ') : undefined,
+      trendLabel,
+      blindSpotPct,
+      undeterminedDeaths,
       topHighlights: topHighlights.length > 0 ? topHighlights : undefined,
     };
   }, [
@@ -835,6 +876,8 @@ function DashboardApp() {
     activeScopeSummary,
     benchmarkUf,
     benchmarkBr,
+    timeSeries,
+    selectedYear,
     dimensionAvailability.optionCounts,
   ]);
 
