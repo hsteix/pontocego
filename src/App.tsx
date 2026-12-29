@@ -78,6 +78,11 @@ const AboutModal = lazy(() =>
 const AnalysisModal = lazy(() =>
   import('./components/AnalysisModal').then((m) => ({ default: m.AnalysisModal })),
 );
+const DeterminantsTab = lazy(() =>
+  import('./components/DeterminantsTab').then((m) => ({
+    default: m.DeterminantsTab,
+  })),
+);
 const ComparatorSection = lazy(() =>
   import('./components/ComparatorSection').then((m) => ({ default: m.ComparatorSection })),
 );
@@ -1082,7 +1087,7 @@ function DashboardApp() {
   const minSliderYear = availableYears[0];
   const maxSliderYear = availableYears[availableYears.length - 1];
 
-  const workspaceTabs: Array<{ key: DashboardTabKey; label: string }> = [
+const workspaceTabs: Array<{ key: DashboardTabKey; label: string }> = [
     { key: 'mapa', label: 'Mapa' },
     { key: 'perfil', label: 'Perfil' },
     { key: 'sazonalidade', label: 'Sazonalidade' },
@@ -1091,6 +1096,7 @@ function DashboardApp() {
       key: 'comparador',
       label: pinnedCompare.length > 0 ? `Comparador (${pinnedCompare.length})` : 'Comparador',
     },
+    { key: 'determinantes', label: 'Determinantes' },
     { key: 'metodologia', label: 'Metodologia e Fontes' },
   ];
 
@@ -1099,8 +1105,10 @@ function DashboardApp() {
       ? 'mapa'
       : activeTab;
   const showSidebars = safeActiveTab === 'mapa' || safeActiveTab === 'ranking';
-  const showSharedControls =
-    safeActiveTab !== 'comparador' && safeActiveTab !== 'metodologia';
+const showSharedControls =
+    safeActiveTab !== 'comparador' &&
+    safeActiveTab !== 'determinantes' &&
+    safeActiveTab !== 'metodologia';
   const isPreliminaryYear = PRELIMINARY_YEARS.includes(selectedYear);
 
 return (
@@ -1170,8 +1178,9 @@ return (
                 })}
               </div>
 
-              {safeActiveTab !== 'mapa' &&
+{safeActiveTab !== 'mapa' &&
                 safeActiveTab !== 'comparador' &&
+                safeActiveTab !== 'determinantes' &&
                 safeActiveTab !== 'metodologia' && (
                   <span className="hidden xl:inline text-[11px] text-neutral-500 whitespace-nowrap shrink-0">
                     {scopeTitle} · {periodLabel}
@@ -1651,6 +1660,20 @@ return (
                     metricMode={metricMode}
                     municipalityDirectory={municipalityDirectory}
                     onEnsureUfLoaded={handleEnsureUfLoaded}
+                  />
+                </Suspense>
+              </div>
+            )}
+
+            {safeActiveTab === 'determinantes' && (
+              <div className="flex-1 min-h-0 overflow-y-auto pr-0.5">
+                <Suspense fallback={<TabLoadingFallback />}>
+                  <DeterminantsTab
+                    brasilData={brasilData}
+                    availableYears={availableYears}
+                    selectedYear={selectedYear}
+                    filters={filters}
+                    filtersSummary={filtersSummary}
                   />
                 </Suspense>
               </div>

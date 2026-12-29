@@ -10,9 +10,24 @@ export interface ChangelogEntry {
   }>;
 }
 
-export const APP_VERSION = 'v1.3';
+export const APP_VERSION = 'v1.4';
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: 'v1.4',
+    date: '29/12/2026',
+    title: 'Aba de Determinantes Socioeconômicos (correlação ecológica e série paralela)',
+    items: [
+      {
+        tag: 'novo',
+        text: 'Nova aba Determinantes com gráfico de dispersão por UF (Pearson r, R² e reta de tendência) cruzando taxas de suicídio com PIB per capita (IBGE), Índice de Gini (PNAD Contínua), álcool (SIM, Vigitel e PNS) e população sem religião (Censo IBGE).',
+      },
+      {
+        tag: 'novo',
+        text: 'Gráfico de evolução paralela (longitudinal) comparando a taxa de suicídio com o consumo de álcool per capita da OMS (Brasil) ou com o indicador selecionado por UF.',
+      },
+    ],
+  },
   {
     version: 'v1.3',
     date: '26/12/2026',

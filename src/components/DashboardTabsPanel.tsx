@@ -16,6 +16,7 @@ export type DashboardTabKey =
   | 'pontoCego'
   | 'observacoes'
   | 'comparador'
+  | 'determinantes'
   | 'metodologia';
 
 interface RankingTabProps {
