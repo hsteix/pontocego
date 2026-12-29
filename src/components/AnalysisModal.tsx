@@ -23,11 +23,19 @@ export function AnalysisModal({ isOpen, onClose, snapshot }: AnalysisModalProps)
     return () => window.removeEventListener('keydown', onKey);
   }, [isOpen, onClose]);
 
+const filtersKey = snapshot.activeFilters.join('|');
+
   // Limpa análise anterior quando o recorte muda
   useEffect(() => {
     setAnalysis(null);
     setError(null);
-  }, [snapshot.territoryName, snapshot.periodLabel, snapshot.metricLabel]);
+  }, [
+    snapshot.territoryName,
+    snapshot.periodLabel,
+    snapshot.metricLabel,
+    filtersKey,
+    snapshot.totalDeaths,
+  ]);
 
   if (!isOpen) return null;
 

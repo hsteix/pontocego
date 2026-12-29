@@ -10,9 +10,32 @@ export interface ChangelogEntry {
   }>;
 }
 
-export const APP_VERSION = 'v1.4';
+export const APP_VERSION = 'v1.4.1';
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: 'v1.4.1',
+    date: '29/12/2026',
+    title: 'Refinamentos de leitura, consistência estatística e limpeza visual',
+    items: [
+      {
+        tag: 'melhoria',
+        text: 'Aba Determinantes agora exibe as siglas das UFs no gráfico de dispersão (com opção de ativar/ocultar) e traz interpretação automática da força da correlação (Pearson r).',
+      },
+      {
+        tag: 'melhoria',
+        text: 'Painel lateral simplificado: o detalhamento por campo do Índice de Ponto Cego agora abre sob demanda ("Detalhar"), liberando mais espaço para a Série Histórica.',
+      },
+      {
+        tag: 'melhoria',
+        text: 'Sinalização explícita de filtros demográficos ativos nas abas Comparador e Determinantes (com botão para limpar) e aviso de denominador populacional total ao filtrar subgrupos no modo Taxa.',
+      },
+      {
+        tag: 'correcao',
+        text: 'Alinhamento do cálculo do Índice de Ponto Cego do Brasil no Comparador, atualização automática do modal de Análise ao trocar filtros e remoção de botão legado no painel lateral.',
+      },
+    ],
+  },
   {
     version: 'v1.4',
     date: '29/12/2026',

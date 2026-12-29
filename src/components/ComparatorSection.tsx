@@ -34,8 +34,10 @@ interface ComparatorSectionProps {
   selectedYear: number;
   filters: FilterState;
   metricMode: MetricMode;
-  municipalityDirectory: Array<{ code6: string; ufCode: string; name: string }>;
+municipalityDirectory: Array<{ code6: string; ufCode: string; name: string }>;
   onEnsureUfLoaded: (ufCode: string) => void;
+  filtersSummary?: string;
+  onResetFilters?: () => void;
 }
 
 const COMPARE_COLORS = ['#6b1024', '#1d4ed8', '#0f766e'];
@@ -51,8 +53,10 @@ export function ComparatorSection({
   selectedYear,
   filters,
   metricMode,
-  municipalityDirectory,
+municipalityDirectory,
   onEnsureUfLoaded,
+  filtersSummary,
+  onResetFilters,
 }: ComparatorSectionProps) {
   const [query, setQuery] = useState('');
 
@@ -183,9 +187,18 @@ export function ComparatorSection({
         esc2010: {},
         lococor: {},
       };
-      for (const st of Object.values(statesMap)) {
+for (const st of Object.values(statesMap)) {
         sumRec.total += st.total || 0;
         sumRec.population = (sumRec.population || 0) + (st.population || 0);
+        if (st.obitosComLacuna !== undefined) {
+          sumRec.obitosComLacuna = (sumRec.obitosComLacuna ?? 0) + st.obitosComLacuna;
+          sumRec.lacunaDenom = (sumRec.lacunaDenom ?? 0) + (st.lacunaDenom ?? st.total ?? 0);
+        }
+        if (st.intencaoIndeterminada !== undefined) {
+          sumRec.intencaoIndeterminada =
+            (sumRec.intencaoIndeterminada ?? 0) + st.intencaoIndeterminada;
+          sumRec.intencaoDenom = (sumRec.intencaoDenom ?? 0) + (st.intencaoDenom ?? st.total ?? 0);
+        }
         for (const k of ['genero', 'racial', 'estciv', 'esc2010', 'lococor'] as const) {
           const src = st[k];
           if (!src) continue;
@@ -278,6 +291,21 @@ export function ComparatorSection({
         </div>
       </div>
 
+{filtersSummary && onResetFilters && (
+        <div className="mb-3.5 px-3 py-1.5 bg-[#faf4f5] border border-[#e5c6cd] rounded flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-700">
+          <span>
+            Filtro ativo do mapa: <strong className="text-[#4a0616]">{filtersSummary}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={onResetFilters}
+            className="text-[11px] font-medium text-[#6b1024] hover:underline cursor-pointer"
+          >
+            Limpar filtros
+          </button>
+        </div>
+      )}
+
       {/* Quick benchmark preset buttons */}
       {(canAddUfPreset || canAddBrPreset) && pinned.length > 0 && (
         <div className="flex flex-wrap items-center gap-2 mb-3.5">
@@ -343,8 +371,10 @@ export function ComparatorSection({
                     estciv: rec.estciv,
                     lococor: rec.lococor,
                     esc2010: rec.esc2010,
-                    obitosComLacuna: rec.obitosComLacuna,
+obitosComLacuna: rec.obitosComLacuna,
+                    lacunaDenom: rec.lacunaDenom,
                     intencaoIndeterminada: rec.intencaoIndeterminada,
+                    intencaoDenom: rec.intencaoDenom,
                   })
                 : null;
               const primaryPct =

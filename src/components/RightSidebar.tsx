@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   Line,
   LineChart,
@@ -33,11 +34,11 @@ interface RightSidebarProps {
   benchmarkUf: { label: string; rate: number | null } | null;
   benchmarkBr: { label: string; rate: number | null } | null;
   timeSeries: TimeSeriesPoint[];
-  canPinFocused: boolean;
+canPinFocused: boolean;
   highlightPulse?: boolean;
   onPinFocused?: () => void;
-  onOpenAdmin: () => void;
   hasAnyData: boolean;
+  hasDemographicFilter?: boolean;
 }
 
 export function RightSidebar({
@@ -51,11 +52,12 @@ export function RightSidebar({
   benchmarkBr,
   timeSeries,
   canPinFocused,
-  highlightPulse = false,
+highlightPulse = false,
   onPinFocused,
-  onOpenAdmin,
   hasAnyData,
+  hasDemographicFilter = false,
 }: RightSidebarProps) {
+  const [showPcDetails, setShowPcDetails] = useState(false);
   const deltaUf = benchmarkUf ? formatDeltaPercent(summary.rate, benchmarkUf.rate) : null;
   const deltaBr = benchmarkBr ? formatDeltaPercent(summary.rate, benchmarkBr.rate) : null;
 
@@ -121,12 +123,19 @@ export function RightSidebar({
                 {summary.population > 0 ? formatNumberBR(summary.population, 0) : '—'}
               </strong>
             </div>
-            <div className="flex items-baseline justify-between gap-2">
+<div className="flex items-baseline justify-between gap-2">
               <span className="text-neutral-500">Taxa / 100 mil</span>
               <strong className="font-semibold text-[#6b1024] font-mono-num">
                 {summary.rate !== null ? formatNumberBR(summary.rate, 2) : '—'}
               </strong>
             </div>
+
+            {hasDemographicFilter && metricMode === 'rate' && (
+              <p className="mt-1 px-1.5 py-1 bg-amber-50 border border-amber-200 rounded text-[9.5px] text-amber-900 leading-tight">
+                Taxa calculada sobre a <strong>população total</strong> do território (sem
+                denominador específico do subgrupo).
+              </p>
+            )}
 
             {summary.isEstimated && (
               <p className="mt-1 px-1.5 py-1 bg-[#faf4f5] border border-[#e5c6cd] rounded text-[9.5px] text-[#6b1024] leading-tight">
@@ -188,18 +197,11 @@ export function RightSidebar({
               </div>
             )}
           </div>
-        ) : (
-          <div className="text-center py-1">
-            <p className="text-[11px] text-neutral-500 leading-snug mb-1.5">
-              Nenhum dado carregado para este recorte ainda.
+) : (
+          <div className="text-center py-2">
+            <p className="text-[11px] text-neutral-500 leading-snug">
+              Nenhum dado disponível para este recorte.
             </p>
-            <button
-              type="button"
-              onClick={onOpenAdmin}
-              className="px-2.5 py-1 text-[11px] font-medium text-white bg-[#6b1024] hover:bg-[#54091b] rounded transition-colors cursor-pointer"
-            >
-              Enviar CSV
-            </button>
           </div>
         )}
       </section>
@@ -242,12 +244,6 @@ export function RightSidebar({
                   )}
                 </span>
               </div>
-              <div
-                className="text-[9px] text-neutral-400 mt-0.5 truncate"
-                title="Escala de Romero & Cunha: Excelente (<5%), Bom (5–10%), Regular (10–20%), Ruim (20–50%), Muito Ruim (>50%)"
-              >
-                Romero &amp; Cunha: &lt;5 Exc · &lt;10 Bom · &lt;20 Reg · ≤50 Ruim · &gt;50 M.R.
-              </div>
               {pc.hasExactLacuna &&
                 pc.lacunaCoveragePct !== null &&
                 pc.lacunaCoveragePct < 99.5 && (
@@ -259,7 +255,31 @@ export function RightSidebar({
           )}
 
           {pcRows.length > 0 && (
-            <div className="space-y-1">
+            <div>
+              <div className="flex items-center justify-between gap-2 text-[10px] mb-1">
+                <span className="text-neutral-600 truncate">
+                  {pc.worstField ? (
+                    <>
+                      Maior lacuna:{' '}
+                      <strong className="text-[#4a0616]">
+                        {pc.worstField.label} ({formatNumberBR(pc.worstField.pct, 1)}%)
+                      </strong>
+                    </>
+                  ) : (
+                    'Sem lacunas críticas'
+                  )}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowPcDetails((v) => !v)}
+                  className="text-[#6b1024] font-medium hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  {showPcDetails ? 'Ocultar' : 'Detalhar'}
+                </button>
+              </div>
+
+              {showPcDetails && (
+                <div className="space-y-1">
               {pcRows.map((row) => {
                 const tier = getPontoCegoTier(row.pct);
                 const widthPct = Math.min(100, Math.max(0, row.pct ?? 0));
@@ -305,7 +325,9 @@ export function RightSidebar({
                     </div>
                   </div>
                 );
-              })}
+})}
+                </div>
+              )}
             </div>
           )}
 

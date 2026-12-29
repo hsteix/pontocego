@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  CartesianGrid,
+CartesianGrid,
+  LabelList,
   Legend,
   Line,
   LineChart,
@@ -36,8 +37,10 @@ interface DeterminantsTabProps {
   brasilData: Record<number, Record<string, LocalityRecord>>;
   availableYears: number[];
   selectedYear: number;
-  filters: FilterState;
+filters: FilterState;
   filtersSummary: string;
+  hasActiveFilters?: boolean;
+  onResetFilters?: () => void;
 }
 
 interface IndicatorConfig {
@@ -145,8 +148,10 @@ export function DeterminantsTab({
   brasilData,
   availableYears,
   selectedYear,
-  filters,
+filters,
   filtersSummary,
+  hasActiveFilters = false,
+  onResetFilters,
 }: DeterminantsTabProps) {
   const [dataset, setDataset] = useState<DeterminantesDataset | null>(null);
   const [loading, setLoading] = useState(true);
@@ -154,7 +159,8 @@ export function DeterminantsTab({
 
   const [indicatorKey, setIndicatorKey] = useState<UfDeterminantKey>('alcoolSimTaxa');
   const [scatterYear, setScatterYear] = useState<number>(selectedYear);
-  const [seriesScope, setSeriesScope] = useState<string>('BR_OMS'); // 'BR_OMS' ou ufCode ('33', '35'...)
+ const [seriesScope, setSeriesScope] = useState<string>('BR_OMS'); // 'BR_OMS' ou ufCode ('33', '35'...)
+  const [showUfLabels, setShowUfLabels] = useState<boolean>(true);
 
   useEffect(() => {
     let active = true;
@@ -344,8 +350,20 @@ export function DeterminantsTab({
           </select>
         </div>
 
-        <div className="text-[11px] text-neutral-500">
-          Recorte de suicídios: <span className="font-medium text-neutral-700">{filtersSummary}</span>
+<div className="flex items-center gap-2 text-[11px] text-neutral-500">
+          <span>
+            Recorte de suicídios:{' '}
+            <span className="font-medium text-neutral-700">{filtersSummary}</span>
+          </span>
+          {hasActiveFilters && onResetFilters && (
+            <button
+              type="button"
+              onClick={onResetFilters}
+              className="px-2 py-0.5 text-[10.5px] font-medium text-[#6b1024] bg-[#faf4f5] hover:bg-[#f3e5e8] border border-[#e5c6cd] rounded cursor-pointer"
+            >
+              Limpar
+            </button>
+          )}
         </div>
       </div>
 
@@ -375,10 +393,22 @@ export function DeterminantsTab({
             {scatterPoints.length} / 27
           </div>
         </div>
-        <div className="border border-[#e5c6cd] bg-[#faf4f5] rounded p-2.5 flex items-center">
-          <p className="text-[10.5px] leading-snug text-[#4a0616]">
-            Correlação ecológica entre UFs indica associação agregada — não implica causalidade
-            individual.
+<div className="border border-[#e5c6cd] bg-[#faf4f5] rounded p-2.5 flex flex-col justify-center">
+          <div className="text-[11px] font-semibold text-[#4a0616] leading-tight">
+            {!stats
+              ? 'Amostra insuficiente'
+              : Math.abs(stats.r) < 0.2
+                ? 'Associação linear desprezível'
+                : `${stats.r > 0 ? 'Associação positiva' : 'Associação negativa'} ${
+                    Math.abs(stats.r) >= 0.6
+                      ? 'forte'
+                      : Math.abs(stats.r) >= 0.4
+                        ? 'moderada'
+                        : 'fraca'
+                  }`}
+          </div>
+          <p className="text-[10px] leading-snug text-neutral-600 mt-0.5">
+            Correlação ecológica entre UFs — não implica causalidade individual.
           </p>
         </div>
       </div>
@@ -387,13 +417,24 @@ export function DeterminantsTab({
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         {/* Bloco 1: Dispersão por UF */}
         <div className="border border-[#e5e5e5] rounded p-3.5 bg-white">
-          <div className="mb-2">
-            <h3 className="text-xs font-display font-semibold text-neutral-900">
-              Dispersão por UF ({scatterYear}): {activeIndicator.shortLabel} × Taxa de Suicídio
-            </h3>
-            {activeIndicator.note && (
-              <p className="text-[11px] text-neutral-500 mt-0.5">{activeIndicator.note}</p>
-            )}
+<div className="mb-2 flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h3 className="text-xs font-display font-semibold text-neutral-900">
+                Dispersão por UF ({scatterYear}): {activeIndicator.shortLabel} × Taxa de Suicídio
+              </h3>
+              {activeIndicator.note && (
+                <p className="text-[11px] text-neutral-500 mt-0.5">{activeIndicator.note}</p>
+              )}
+            </div>
+            <label className="inline-flex items-center gap-1.5 text-[11px] text-neutral-600 cursor-pointer select-none shrink-0">
+              <input
+                type="checkbox"
+                checked={showUfLabels}
+                onChange={(e) => setShowUfLabels(e.target.checked)}
+                className="accent-[#6b1024] rounded cursor-pointer"
+              />
+              <span>Siglas (UF)</span>
+            </label>
           </div>
 
           <div className="h-[320px] w-full">
@@ -464,13 +505,22 @@ export function DeterminantsTab({
                     ifOverflow="extendDomain"
                   />
                 )}
-                {Object.entries(REGION_META).map(([rCode, meta]) => (
+{Object.entries(REGION_META).map(([rCode, meta]) => (
                   <Scatter
                     key={rCode}
                     name={meta.name}
                     data={pointsByRegion[rCode]}
                     fill={meta.color}
-                  />
+                  >
+                    {showUfLabels && (
+                      <LabelList
+                        dataKey="sigla"
+                        position="top"
+                        offset={5}
+                        style={{ fontSize: 9.5, fill: '#404040', fontWeight: 600 }}
+                      />
+                    )}
+                  </Scatter>
                 ))}
               </ScatterChart>
             </ResponsiveContainer>

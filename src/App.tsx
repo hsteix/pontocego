@@ -777,6 +777,8 @@ function DashboardApp() {
     getActiveFilters(filters).reduce((acc, f) => acc + f.values.length, 0) +
     (level === 'UF' ? popSize.length : 0);
 
+    const hasDemographicFilter = getActiveFilters(filters).length > 0;
+
  const analysisSnapshot = useMemo<AnalysisSnapshot>(() => {
     const territoryLevel: AnalysisSnapshot['territoryLevel'] =
       level === 'BR'
@@ -1658,8 +1660,10 @@ return (
                     selectedYear={selectedYear}
                     filters={filters}
                     metricMode={metricMode}
-                    municipalityDirectory={municipalityDirectory}
+municipalityDirectory={municipalityDirectory}
                     onEnsureUfLoaded={handleEnsureUfLoaded}
+                    filtersSummary={hasDemographicFilter ? filtersSummary : undefined}
+                    onResetFilters={handleResetFilters}
                   />
                 </Suspense>
               </div>
@@ -1672,8 +1676,10 @@ return (
                     brasilData={brasilData}
                     availableYears={availableYears}
                     selectedYear={selectedYear}
-                    filters={filters}
+filters={filters}
                     filtersSummary={filtersSummary}
+                    hasActiveFilters={hasDemographicFilter}
+                    onResetFilters={handleResetFilters}
                   />
                 </Suspense>
               </div>
@@ -1713,10 +1719,10 @@ return (
                 (level === 'BR' && Boolean(selectedUfOnBr)) ||
                 (level !== 'BR' && Boolean(activeUfCode))
               }
-              highlightPulse={sidebarHighlight}
+highlightPulse={sidebarHighlight}
               onPinFocused={handlePinFocused}
-              onOpenAdmin={() => {}}
               hasAnyData={hasAnyData}
+              hasDemographicFilter={hasDemographicFilter}
             />
           )}
         </div>
