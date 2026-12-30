@@ -36,8 +36,9 @@ interface FilterPanelProps {
   onChange: <K extends keyof FilterState>(key: K, value: FilterState[K]) => void;
   onPopSizeChange: (brackets: Exclude<PopSizeBracket, 'Todas'>[]) => void;
   onReset: () => void;
-  isDrawer?: boolean;
+isDrawer?: boolean;
   onCloseDrawer?: () => void;
+  onOpenMethodology?: () => void;
 }
 
 type AccordionKey =
@@ -220,12 +221,12 @@ export function FilterPanel({
   onChange,
   onPopSizeChange,
   onReset,
-  isDrawer = false,
+isDrawer = false,
   onCloseDrawer,
+  onOpenMethodology,
 }: FilterPanelProps) {
   // Exclusive accordion: strictly one filter category expanded at a time
   const [openKey, setOpenKey] = useState<AccordionKey | null>('genero');
-  const [showComplementary, setShowComplementary] = useState(false);
 
   const toggleGroup = (key: AccordionKey) => {
     setOpenKey((prev) => (prev === key ? null : key));
@@ -267,23 +268,6 @@ export function FilterPanel({
     '100k_500k': dimensionAvailability.popSizeCounts['100k_500k'],
     acima500k: dimensionAvailability.popSizeCounts.acima500k,
   };
-
-  const complementaryActiveCount =
-    filters.renda.length +
-    filters.moradia.length +
-    filters.identidadeGenero.length +
-    filters.antecedentes.length;
-
-  const hasAnyComplementary = Boolean(
-    isDimAvailable('renda') ||
-      isDimAvailable('moradia') ||
-      isDimAvailable('identidadeGenero') ||
-      isDimAvailable('antecedentes') ||
-      availableDimensions.renda ||
-      availableDimensions.moradia ||
-      availableDimensions.identidadeGenero ||
-      availableDimensions.antecedentes,
-  );
 
   // If user leaves UF view while porte accordion is open, switch cleanly to Gênero
   const effectiveOpenKey: AccordionKey | null =
@@ -454,98 +438,23 @@ export function FilterPanel({
           />
         </div>
 
-        {/* Complementary datasets section (only shown when user expands it) */}
-        <div className="bg-[#fafafa]">
-          <button
-            type="button"
-            onClick={() => setShowComplementary((v) => !v)}
-            className={`w-full flex items-center justify-between gap-2 px-3 py-2 text-left text-[11.5px] font-medium transition-colors cursor-pointer ${
-              hasAnyComplementary
-                ? 'text-neutral-700 hover:bg-[#f2f2f2]'
-                : 'text-neutral-400 hover:text-neutral-600'
-            }`}
-          >
-            <span className="truncate">Bases complementares</span>
-            <span className="flex items-center gap-1.5 shrink-0">
-              {complementaryActiveCount > 0 && (
-                <span className="min-w-[18px] h-[18px] px-1 inline-flex items-center justify-center rounded-[3px] bg-[#6b1024] text-white font-mono-num text-[10px] font-semibold">
-                  {complementaryActiveCount}
-                </span>
-              )}
-              <ChevronDown
-                className={`w-3.5 h-3.5 transition-transform duration-150 ${
-                  showComplementary ? 'rotate-180 text-neutral-600' : 'text-neutral-400'
-                }`}
-              />
-            </span>
-          </button>
-
-          {showComplementary && (
-            <div className="border-t border-[#e5e5e5]">
-              <p className="text-[10.5px] text-neutral-500 leading-snug px-3 py-2 bg-[#f5f5f5]">
-                Recortes fora do SIM/DATASUS padrão; disponíveis após importar base complementar.
-              </p>
-              <FilterAccordionItem
-                title="Faixa de Renda"
-                isOpen={effectiveOpenKey === 'renda'}
-                activeCount={filters.renda.length}
-                disabled={!isDimAvailable('renda')}
-                onToggle={() => toggleGroup('renda')}
-                options={RENDA_OPTIONS}
-                selected={filters.renda}
-                columns={2}
-                fullWidthFirst
-                optionCounts={dimensionAvailability.optionCounts.renda}
-                checkOptionAvailability
-                note={getDimNote('renda')}
-                onChange={(vals) => onChange('renda', vals)}
-              />
-              <FilterAccordionItem
-                title="Situação de Moradia"
-                isOpen={effectiveOpenKey === 'moradia'}
-                activeCount={filters.moradia.length}
-                disabled={!isDimAvailable('moradia')}
-                onToggle={() => toggleGroup('moradia')}
-                options={MORADIA_OPTIONS}
-                selected={filters.moradia}
-                columns={2}
-                fullWidthFirst
-                optionCounts={dimensionAvailability.optionCounts.moradia}
-                checkOptionAvailability
-                note={getDimNote('moradia')}
-                onChange={(vals) => onChange('moradia', vals)}
-              />
-              <FilterAccordionItem
-                title="Identidade de Gênero"
-                isOpen={effectiveOpenKey === 'identidadeGenero'}
-                activeCount={filters.identidadeGenero.length}
-                disabled={!isDimAvailable('identidadeGenero')}
-                onToggle={() => toggleGroup('identidadeGenero')}
-                options={IDENTIDADE_GENERO_OPTIONS}
-                selected={filters.identidadeGenero}
-                columns={2}
-                fullWidthFirst
-                optionCounts={dimensionAvailability.optionCounts.identidadeGenero}
-                checkOptionAvailability
-                note={getDimNote('identidadeGenero')}
-                onChange={(vals) => onChange('identidadeGenero', vals)}
-              />
-              <FilterAccordionItem
-                title="Antecedentes Criminais"
-                isOpen={effectiveOpenKey === 'antecedentes'}
-                activeCount={filters.antecedentes.length}
-                disabled={!isDimAvailable('antecedentes')}
-                onToggle={() => toggleGroup('antecedentes')}
-                options={ANTECEDENTES_OPTIONS}
-                selected={filters.antecedentes}
-                columns={2}
-                fullWidthFirst
-                optionCounts={dimensionAvailability.optionCounts.antecedentes}
-                checkOptionAvailability
-                note={getDimNote('antecedentes')}
-                onChange={(vals) => onChange('antecedentes', vals)}
-              />
-            </div>
+{/* Editorial note on official SIM/DATASUS blind spots */}
+        <div className="px-3 py-2.5 bg-[#fafafa] text-[10.5px] text-neutral-500 leading-snug">
+          <p>
+            <strong className="text-neutral-700">Pontos cegos do SIM:</strong> renda, moradia e
+            identidade de gênero não são coletados na Declaração de Óbito.
+          </p>
+          {onOpenMethodology && (
+            <button
+              type="button"
+              onClick={() => {
+                onOpenMethodology();
+                onCloseDrawer?.();
+              }}
+              className="mt-1 text-[#6b1024] font-medium hover:underline cursor-pointer"
+            >
+              Entender na Metodologia →
+            </button>
           )}
         </div>
       </div>

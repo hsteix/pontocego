@@ -1150,6 +1150,7 @@ return (
                 onChange={handleFilterChange}
                 onPopSizeChange={setPopSize}
                 onReset={handleResetFilters}
+                onOpenMethodology={() => setActiveTab('metodologia')}
               />
             </aside>
           )}
@@ -1760,6 +1761,7 @@ highlightPulse={sidebarHighlight}
               onReset={handleResetFilters}
               isDrawer
               onCloseDrawer={() => setMobileFiltersOpen(false)}
+              onOpenMethodology={() => setActiveTab('metodologia')}
             />
           </div>
         </div>
