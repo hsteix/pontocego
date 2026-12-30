@@ -10,9 +10,36 @@ export interface ChangelogEntry {
   }>;
 }
 
-export const APP_VERSION = 'v1.4.1';
+export const APP_VERSION = 'v1.4.2';
 
 export const CHANGELOG_ENTRIES: ChangelogEntry[] = [
+  {
+    version: 'v1.4.2',
+    date: '29/12/2026',
+    title: 'Análise com IA estabilizada, links com aba ativa e topo compacto',
+    items: [
+      {
+        tag: 'melhoria',
+        text: 'Barra superior do mapa compactada de 3 para 2 linhas (combinando slider de ano e busca rápida), liberando mais área útil para visualização em telas menores.',
+      },
+      {
+        tag: 'melhoria',
+        text: 'Links compartilháveis agora preservam a aba ativa (?aba=determinantes, sazonalidade, perfil, comparador, etc.) ao abrir o endereço.',
+      },
+      {
+        tag: 'melhoria',
+        text: 'Seção de Metodologia atualizada com as fontes da aba Determinantes (PIB/IBGE, Gini/PNAD, Álcool SIM/Vigitel/PNS/OMS e Censo) e nota sobre falácia ecológica; aviso explícito de denominador total em Determinantes quando há filtro demográfico.',
+      },
+      {
+        tag: 'melhoria',
+        text: 'Acordeões desabilitados de Bases complementares no painel de filtros substituídos por nota editorial direta sobre os pontos cegos da Declaração de Óbito, com atalho para a Metodologia.',
+      },
+      {
+        tag: 'correcao',
+        text: 'Estabilização da rota serverless /api/analyze com maior limite de tokens e fallback automático de modelo em caso de sobrecarga.',
+      },
+    ],
+  },
   {
     version: 'v1.4.1',
     date: '29/12/2026',
