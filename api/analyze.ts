@@ -122,57 +122,63 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
       return sendJson(res, 400, { error: 'Recorte inválido.', code: 'BAD_REQUEST' });
     }
 
-    const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+   const primaryModel = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+    const modelsToTry = Array.from(new Set([primaryModel, 'gemini-2.5-flash-lite']));
     const prompt = buildServerPrompt(payload.snapshot);
 
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-goog-api-key': apiKey,
-        },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.35,
-            maxOutputTokens: 4096,
-          },
-        }),
-      },
-    );
+    let lastStatus = 502;
+    let lastErrBody = '';
 
-    if (response.status === 429) {
+    for (const model of modelsToTry) {
+      const response = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-goog-api-key': apiKey,
+          },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.35,
+              maxOutputTokens: 4096,
+            },
+          }),
+        },
+      );
+
+      if (response.ok) {
+        const data = (await response.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('').trim();
+        if (text) {
+          return sendJson(res, 200, { analysis: text, model });
+        }
+        lastStatus = 502;
+        lastErrBody = 'EMPTY';
+        continue;
+      }
+
+      lastStatus = response.status;
+      lastErrBody = await response.text().catch(() => '');
+      console.error(`Gemini API error (${model}):`, lastStatus, lastErrBody);
+
+      if (lastStatus !== 503 && lastStatus !== 429) break;
+    }
+
+    if (lastStatus === 429) {
       return sendJson(res, 429, {
         error: 'A cota gratuita diária de análises foi atingida. Copie o prompt abaixo para rodar na sua própria IA.',
         code: 'QUOTA',
       });
     }
 
-    if (!response.ok) {
-      const errBody = await response.text().catch(() => '');
-      console.error('Gemini API error:', response.status, errBody);
-      return sendJson(res, 502, {
-        error: `Não foi possível gerar a análise agora (erro ${response.status}). Use o botão de copiar prompt como alternativa.`,
-        code: 'UPSTREAM',
-      });
-    }
-
-    const data = (await response.json()) as {
-      candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-    };
-    const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('').trim();
-
-    if (!text) {
-      console.error('Gemini empty response:', JSON.stringify(data));
-      return sendJson(res, 502, {
-        error: 'Resposta vazia do modelo. Tente novamente ou copie o prompt.',
-        code: 'EMPTY',
-      });
-    }
-
-    return sendJson(res, 200, { analysis: text, model });
+    return sendJson(res, 502, {
+      error: `Não foi possível gerar a análise agora (erro ${lastStatus}). Use o botão de copiar prompt como alternativa.`,
+      code: 'UPSTREAM',
+    });
   } catch (err) {
     console.error('Analyze handler error:', err);
     return sendJson(res, 500, {
