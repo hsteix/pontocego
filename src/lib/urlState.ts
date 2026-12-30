@@ -16,7 +16,27 @@ import {
   UF_BY_SIGLA,
 } from '../types/data';
 
+export type UrlTabKey =
+  | 'mapa'
+  | 'perfil'
+  | 'sazonalidade'
+  | 'ranking'
+  | 'comparador'
+  | 'determinantes'
+  | 'metodologia';
+
+const VALID_TABS = new Set<string>([
+  'mapa',
+  'perfil',
+  'sazonalidade',
+  'ranking',
+  'comparador',
+  'determinantes',
+  'metodologia',
+]);
+
 export interface ParsedUrlState {
+  tab?: UrlTabKey;
   year?: number;
   periodWindow?: PeriodWindow;
   scaleMode?: ScaleMode;
@@ -55,6 +75,12 @@ function matchOption(
 export function parseDashboardUrl(search: string): ParsedUrlState {
   const params = new URLSearchParams(search);
   const out: ParsedUrlState = {};
+
+  const abaRaw = params.get('aba');
+  if (abaRaw) {
+    const a = norm(abaRaw);
+    if (VALID_TABS.has(a)) out.tab = a as UrlTabKey;
+  }
 
   const anoRaw = params.get('ano');
   if (anoRaw) {
@@ -246,6 +272,7 @@ export function parseDashboardUrl(search: string): ParsedUrlState {
  * Serializes current dashboard state into a compact, readable query string.
  */
 export function buildDashboardQuery(state: {
+  tab?: string;
   year: number;
   periodWindow: PeriodWindow;
   scaleMode: ScaleMode;
@@ -258,6 +285,9 @@ export function buildDashboardQuery(state: {
   pinned: ComparatorItem[];
 }): string {
   const params = new URLSearchParams();
+  if (state.tab && state.tab !== 'mapa' && VALID_TABS.has(state.tab)) {
+    params.set('aba', state.tab);
+  }
   params.set('ano', String(state.year));
   if (state.periodWindow !== 1) params.set('media', `${state.periodWindow}a`);
   if (state.scaleMode !== 'linear') params.set('escala', 'quantis');

@@ -367,6 +367,13 @@ filters,
         </div>
       </div>
 
+      {hasActiveFilters && (
+        <div className="px-3 py-1.5 bg-amber-50 border border-amber-200 rounded text-[11px] text-amber-900">
+          Atenção: com filtro demográfico ativo, a taxa de suicídio exibida nos gráficos é calculada
+          sobre a <strong>população total da UF</strong> (sem denominador específico do subgrupo).
+        </div>
+      )}
+
       {/* Cards de Estatística Ecológica */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
         <div className="border border-[#e5e5e5] rounded p-2.5 bg-white">

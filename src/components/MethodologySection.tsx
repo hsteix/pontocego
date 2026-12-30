@@ -154,12 +154,34 @@ export function MethodologySection({
             categorias selecionadas e somadas (ex.: Preta + Parda) —, o painel retorna a{' '}
             <strong>contagem exata</strong> observada nos dados.
           </p>
-          <p>
+<p>
             Quando <strong>2 ou mais dimensões</strong> são combinadas simultaneamente, sem
             cruzamento direto nos microdados agregados, aplica-se{' '}
             <strong>ponderação marginal proporcional</strong> com base nas distribuições da
             própria localidade. Todo resultado obtido por esse método é explicitamente sinalizado
             na interface como estimativa proporcional.
+          </p>
+        </div>
+
+        <div className="space-y-2 md:col-span-2 pt-4 border-t border-[#ececec]">
+          <h3 className="font-display text-[13px] font-semibold text-neutral-900">
+            Determinantes Socioeconômicos e Falácia Ecológica
+          </h3>
+          <p>
+            A aba <strong>Determinantes</strong> cruza as taxas estaduais de mortalidade por lesões
+            autoprovocadas com indicadores externos oficiais:{' '}
+            <strong>PIB per capita</strong> (IBGE), <strong>Índice de Gini</strong> (PNAD
+            Contínua/IBGE), <strong>mortalidade atribuível ao álcool</strong> (SIM/DATASUS, CID-10
+            F10 e K70), <strong>consumo abusivo de álcool</strong> (Vigitel/MS nas capitais e
+            PNS/IBGE por UF), <strong>álcool per capita 15+</strong> (OMS, série nacional) e{' '}
+            <strong>população sem religião</strong> (Censo Demográfico/IBGE).
+          </p>
+          <p>
+            Os coeficientes de correlação linear (<strong>Pearson r</strong> e{' '}
+            <strong>R²</strong>) medem exclusivamente associações ecológicas entre Unidades da
+            Federação em nível agregado. Eles servem para explorar padrões territoriais e levantar
+            hipóteses — <strong>não implicam relação causal em nível individual</strong> (falácia
+            ecológica).
           </p>
         </div>
       </div>
@@ -168,7 +190,7 @@ export function MethodologySection({
         <div className="text-neutral-700">
           <strong className="text-neutral-900">Fontes oficiais:</strong>{' '}
           <span className="text-emerald-800 font-medium">
-            SIM/DATASUS · Base dos Dados · IBGE
+            SIM/DATASUS · Base dos Dados · IBGE (Censo/PNAD) · Vigitel · PNS · OMS
           </span>
         </div>
         <div className="text-[11px] text-neutral-500">

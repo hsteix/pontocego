@@ -186,7 +186,7 @@ function DashboardApp() {
   );
 
   // UI overlays & feedback
-  const [activeTab, setActiveTab] = useState<DashboardTabKey>('mapa');
+const [activeTab, setActiveTab] = useState<DashboardTabKey>(initialUrlState.tab || 'mapa');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [citationOpen, setCitationOpen] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
@@ -253,7 +253,8 @@ function DashboardApp() {
   // Keep shareable URL query string synchronized with active filters & view
   useEffect(() => {
     if (!urlBootReadyRef.current || typeof window === 'undefined') return;
-    const qs = buildDashboardQuery({
+const qs = buildDashboardQuery({
+      tab: activeTab,
       year: selectedYear,
       periodWindow,
       scaleMode,
@@ -269,6 +270,7 @@ function DashboardApp() {
       window.history.replaceState(null, '', `${window.location.pathname}${qs}${window.location.hash}`);
     }
   }, [
+    activeTab,
     selectedYear,
     periodWindow,
     scaleMode,
@@ -698,9 +700,10 @@ function DashboardApp() {
     [filters, popSize],
   );
 
-  const shareUrl = useMemo(() => {
+const shareUrl = useMemo(() => {
     if (typeof window === 'undefined') return '';
     return `${window.location.origin}${window.location.pathname}${buildDashboardQuery({
+      tab: activeTab,
       year: selectedYear,
       periodWindow,
       scaleMode,
@@ -713,6 +716,7 @@ function DashboardApp() {
       pinned: pinnedCompare,
     })}`;
   }, [
+    activeTab,
     selectedYear,
     periodWindow,
     scaleMode,
