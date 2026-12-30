@@ -81,6 +81,18 @@ function sendJson(res: ServerResponse, status: number, body: Record<string, unkn
   res.end(JSON.stringify(body));
 }
 
+async function readJsonBody(req: IncomingMessage & { body?: unknown }): Promise<unknown> {
+  if (req.body !== undefined && req.body !== null) {
+    return typeof req.body === 'string' ? JSON.parse(req.body) : req.body;
+  }
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) {
+    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+  }
+  const raw = Buffer.concat(chunks).toString('utf-8').trim();
+  return raw ? JSON.parse(raw) : {};
+}
+
 export default async function handler(req: IncomingMessage & { body?: unknown }, res: ServerResponse) {
   if (req.method !== 'POST') {
     return sendJson(res, 405, { error: 'Método não permitido.', code: 'METHOD_NOT_ALLOWED' });
@@ -104,9 +116,7 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
   }
 
   try {
-    const payload = (typeof req.body === 'string' ? JSON.parse(req.body) : req.body) as {
-      snapshot?: AnalysisSnapshot;
-    };
+    const payload = (await readJsonBody(req)) as { snapshot?: AnalysisSnapshot };
 
     if (!payload?.snapshot?.territoryName) {
       return sendJson(res, 400, { error: 'Recorte inválido.', code: 'BAD_REQUEST' });
@@ -116,15 +126,18 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
     const prompt = buildServerPrompt(payload.snapshot);
 
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
       {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey,
+        },
         body: JSON.stringify({
           contents: [{ role: 'user', parts: [{ text: prompt }] }],
           generationConfig: {
             temperature: 0.35,
-            maxOutputTokens: 1400,
+            maxOutputTokens: 4096,
           },
         }),
       },
@@ -137,7 +150,7 @@ export default async function handler(req: IncomingMessage & { body?: unknown },
       });
     }
 
-if (!response.ok) {
+    if (!response.ok) {
       const errBody = await response.text().catch(() => '');
       console.error('Gemini API error:', response.status, errBody);
       return sendJson(res, 502, {
@@ -152,6 +165,7 @@ if (!response.ok) {
     const text = data.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('').trim();
 
     if (!text) {
+      console.error('Gemini empty response:', JSON.stringify(data));
       return sendJson(res, 502, {
         error: 'Resposta vazia do modelo. Tente novamente ou copie o prompt.',
         code: 'EMPTY',
@@ -159,7 +173,8 @@ if (!response.ok) {
     }
 
     return sendJson(res, 200, { analysis: text, model });
-  } catch {
+  } catch (err) {
+    console.error('Analyze handler error:', err);
     return sendJson(res, 500, {
       error: 'Erro ao processar a análise. Use o botão de copiar prompt.',
       code: 'INTERNAL',
